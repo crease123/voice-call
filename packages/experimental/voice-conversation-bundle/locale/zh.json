@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "语音通话",
-    "description": "使用豆包语音与可配置的声音偏好，与当前智能体连续对话。"
+    "description": "使用豆包 Seeduplex 与 SeedRealtime，与当前智能体进行实时语音与视频通话。"
   }
 }

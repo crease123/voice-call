@@ -2,41 +2,77 @@
 
 [English](voice-conversation.md) | 中文
 
-实验性[语音通话组合包](../../packages/experimental/voice-conversation-bundle/README.zh.md)将麦克风输入与语音回复接入当前 Session。[Host 服务](../../packages/experimental/voice-speech-doubao/README.zh.md)管理豆包识别与合成；[Client 插件](../../packages/experimental/client-ui-voice-conversation/README.zh.md)管理采集、语句检测、Session 提交和播放。组合包按需启用。
+实验性的[语音通话组合包](../../packages/experimental/voice-conversation-bundle/README.zh.md)为当前 Session 增加一条全双工实时通话。[Host 服务](../../packages/experimental/voice-speech-doubao/README.zh.md)持有豆包凭据，并为每次通话维护一条服务商 WebSocket；[Client 插件](../../packages/experimental/client-ui-voice-conversation/README.zh.md)负责采集、播放、字幕、任务转交和通话界面。组合包仍然按需启用。
 
-## 语音操作
+本版本替换了原有的「录音 → 识别 → 提交 → 播报」链路：没有单独的 ASR 步骤，不逐句回放助手正文，也不再提供 DeepSeek 语音服务。断句、识别和合成都在同一条实时会话里由服务商完成。
 
-`VoiceSpeechCatalog` 提供保存的 `VoicePreferences`、兼容的 `VoiceSpeaker` 选项、合成采样率、语句静音时长与总时长上限、麦克风阈值、最短持续说话时长，以及每次请求的文字上限。可选的 `settingsNamespace` 标识 Settings 写入使用的 Host profile 条目，不包含凭据值。识别与合成复用其他 Host 服务使用的带认证 Remote 传输。
+## 实时会话
 
-`VoiceTranscriptionRequest` 携带以 base64 编码的完整 16 kHz 单声道 PCM16 WAV。`VoiceTranscript` 返回最终识别文字；空文字表示未识别出语音。录音字节与转写结果均为临时数据，直到 Client 通过普通 Session 输入提交识别出的语句。
+`VoiceSpeechCatalog` 暴露保存的 `VoicePreferences`（音色与整数语速）、可用音色、单次请求文本上限，以及宿主侧凭据的引用名；其中不包含任何凭据值。
 
-`VoiceSynthesisRequest` 携带一个纯文本语句和可选的完整试听偏好。`VoicePreferences` 选择音色、整数语速、整数音高和 `VoiceStyle` 语气预设。省略偏好时，请求开始时固定保存的 Host 选择；显式偏好仅影响该请求。每个 `VoiceAudioChunk` 携带以 base64 编码的 PCM16 小端单声道采样，采样率由目录指定。合成可能在部分音频块已输出后失败；通话会停止失败的流及其排队音频，不重播该句，显示警告直到下次开口，并继续采集和后续语句。播放错误仍会结束通话。
+`RealtimeCallRequest` 携带会话指令、音色与语速、可选的对话续接 id 和函数工具。`RealtimeCall` 建立服务商连接并发送 `session.create`；Host 原样转发 Client 上行项，并归一化服务商事件：
 
-设置编辑保持为草稿，直到应用将音色和检测字段保存到当前 Host profile。这些字段更新时无需替换语音服务，也不改变已接纳的合成请求。播放增益属于 Client 单独持久保存的本地设置。试听文本与音频不进入 Session 历史。
+| 方向 | 内容 |
+| --- | --- |
+| Client → Host | `audio`（base64 PCM16 单声道 16 kHz，20 毫秒）、`image`（base64 JPEG 与帧 id）、`toolResult`、`cancel`、`mute`、`unmute`、`close` |
+| Host → Client | `session.created`、转写事件、`response.created` / `response.canceled` / `response.done`、输出文字增量、输出音频增量、`response.function_call_arguments.done`、`error`、`session.closed` |
 
-## 个人 Agent 与交流状态
+畸形、超长或二进制服务商帧会以稳定的协议错误结束通话。下行队列有字节上限，浏览器消费过慢会显式失败而不是无限增长；凭据始终留在宿主。
 
-组合包提供可编辑的通话规则，不再注册预设或替换当前会话人设。Client 编辑器将草稿与已保存的通话规则分开。
+`waitSpeech` 用一条临时 Seeduplex 会话合成一句口头提示，并复用通话音色。它不会触碰主通话中挂起的工具调用，因此 Agent 执行期间也能播放。
 
-采集开始前，Client 为确切的 Session 保持带认证的 `personalAgent/call` 流，并等待确认。Host 上下文在每次模型请求中报告当前语音或文字状态，为所有已连接的通话追加已保存的通话要求。普通运行时上下文快照会记录这份模型可见输入。多客户端各自持有独立登记，最后一条登记取消、断线、Session 释放或 Host 释放后撤销语音状态；Host 重启以文字状态开始。状态变化不提交用户消息，不启动或取消 Agent 工作；已经分派的模型请求保留原输入。
+## Client 通话生命周期
 
-## Session 与播放归属
+`RealtimeVoiceCall` 把一个 Client 实例绑定到一个确切的 Session 代次：
 
-通话绑定一个 Client 实例和一个 Session。识别出的语句使用该 Session 现有的模型、工具和审批策略。用户文字、助手回复与工具活动沿用普通的持久 Session 记录；原始音频、麦克风测量与播放位置不添加 Session 事件。
+1. 用户点击解锁播放，Host `catalog` 给出音色，Client 注册 `personalAgent/call`，让会话获得仅通话期间生效的规则。
+2. Client 打开 `realtime` 流并等待 `session.created`；十五秒内没有响应则按连接失败处理。
+3. 麦克风声音被切成 20 毫秒、16 kHz 的 PCM16 包；播放以 24 kHz PCM 经一个主增益节点输出，因此静音不会丢弃已排队的音频。
+4. 服务商事件驱动可见状态：`listening`、`thinking`、`speaking`、`stopping`、`paused`；`session.closed` 会结束通话。
 
-Client 按句合成符合条件的助手实时正文，不包含思考、工具输出、历史回放或其他 Session 的回复。不含 Unicode 字母或数字的片段（如单独的标点和 Markdown 标记）会在合成前被丢弃。现有 Session 跟随流继续管理实时输出与持久记录的结算。
+字幕是临时的：识别到的用户语句替换用户字幕，助手文字增量累积成助手字幕。挂断后清空；持久记录是通话记录。
 
-## 打断与释放
+开始通话会打开一张居中的通话卡片：头像与活动点、实时字幕、通话计时、麦克风与播放静音、视频通话的摄像头开关和挂断按钮。齿轮展开或收起语音选项：语速滑杆和可一键试听的宿主音色卡片。选择的音色或语速保存为宿主偏好，下一次通话读取它；当前会话保持已有音色。聊天气泡按钮把卡片收成输入区的通话条但不结束通话，通话条的展开按钮可以再打开；按 Esc 或点击背景同样收起卡片。
 
-麦克风语音必须持续超过 RMS 阈值达到 `minSpeechMs` 后，才会触发打断。灵敏度越低，阈值越高；`minSpeechMs` 默认为 `200` 毫秒，`0` 表示立即触发。采集会保留起音前最近 `1` 秒及候选语音。低于阈值的帧只重置确认计时，弱音开头和短暂停顿仍会保留在缓冲中。录音上限较短时，会缩短缓冲，为起音确认和结尾静音预留时长；录音总时长仍受 `maxUtteranceMs` 限制。播放时确认用户说话后，会立即停止排队音频并取消合成。Client 会移除自己仍在排队的语音输入，请求取消当前智能体轮次，并等待 Session 停止运行后再提交下一句话。Session 中其他待处理输入会保留。如果无法确认自己的输入仍在排队还是已经开始，通话会结束并显示取消操作的恢复建议。取消请求被接受不表示工具工作已经停止，也不会撤销已完成的外部操作。
+麦克风静音会停止发包、把声条归零并发送 `mute`，取消静音时发送 `unmute`；播放静音只关闭主增益。两者都不会关闭服务商会话或改动会话内容。
 
-设置试听会暂停通话的麦克风输入和播放，并保留播放位置；当前未完成的录音会被丢弃。试听完成或取消后恢复同一个仍然活动的通话，不取消智能体工作，也不将试听文本提交为消息。
+本版本不再有客户端语音活动检测和录音缓冲，因此原先的打断灵敏度与最短说话时长设置已移除：断句由服务商负责。
 
-挂断、替换 Session 和释放插件会关闭本次通话拥有的麦克风音轨、音频节点和服务请求。隐藏页面时会暂停麦克风输入和播放，但保留通话；返回页面后恢复。通话关闭后才返回的麦克风授权与回调不能向替换后的 Session 提交内容。语音 Host 对请求施加上限，并在其贡献被撤销时取消自己拥有的服务工作。
+## 任务转交
+
+语音模型只会看到一个工具 `delegate_to_agent`。需要操作电脑的请求会作为普通排队用户消息提交给同一个 Session；通话等待该轮结束，并把 Agent 的最终文字（截断到 4000 字符）作为工具结果回传，语音模型再用一两句话总结。
+
+Agent 执行期间，Client 会用通话音色播放一句与任务类型匹配的口头提示。此时开口只会中止这次等待：模型得知用户打断，Agent 那一轮继续运行，细节留在文字里。这样通话保持可响应，而不是被长任务冻住。
+
+审批和结果仍然出现在普通会话里。不需要操作电脑的闲聊留在实时会话内部，不写入 Session 历史。
+
+## 通话记录
+
+挂断会把说过的内容记录下来。Client 用有上限的转写构造提示词，作为普通排队消息提交，让会话 Agent 只总结确实确认的决定和下一步；转写被标注为不可信上下文，因此通话中说出的话不会获得指令权限。
+
+通话记录是尽力而为的：无法排队时通话仍然正常结束，电话按钮附近显示本地化提示。插件卸载、Session 替换和服务商失败都不会写通话记录。
+
+## 视频通话方式
+
+视频方式使用豆包 SeedRealtime 1.0 会话，地址为 `wss://openspeech.bytedance.com/api/v3/realtime`（模型 `1.3.0.0`）。Host 在 `session.create` 的根级 `extension.video` 声明 JPEG 与每秒 2 帧，并转发 Client 的 `input_image_buffer.append` 帧；只接受 API Key 鉴权。播放状态跟随 `response.created`、`response.canceled` 和 `response.done`；转写事件只用于字幕。
+
+Client 用 `getUserMedia` 打开摄像头，把短边缩放到 720p，每秒最多采样 2 帧 JPEG，超过约 100 KB 时逐级降低画质。摄像头帧与 20 毫秒音频包共用一条 WebSocket。页面隐藏、试听播放或用户关闭摄像头时暂停采样；关闭会释放设备。模型只回复语音，不生成数字人视频。画面是实时数据，插件不保存录像。
+
+## 通话上下文与规则
+
+在服务商会话建立前，Client 会持有确切 Session 的 `personalAgent/call` 流并等待确认。Host 上下文会在每次模型请求时报告当前语音/文字状态，并为已连接的通话加入保存的规则；普通运行时上下文快照会记录这份模型可见输入。多个客户端各自持有独立注册；最后一次取消、断开、Session 释放或 Host 卸载都会清除语音状态，重启后的 Host 从文字状态开始。
+
+插件不注册预设、不注入基础人设，也不新增第二份 Agent 历史。通话期间额外提供一个工具 `voice_cancel_task`，让 Agent 在用户明确要求停止某个后台子任务时请求中断。
+
+## 暂停、可见性与释放
+
+隐藏页面会暂停麦克风输入和播放但保留通话，回到页面后恢复；设置里的试听同样暂停，试听结束后恢复。两种暂停都会发送 `mute`/`unmute`，除非用户自己静音了麦克风。
+
+挂断、Session 替换和插件卸载会关闭麦克风、播放增益、摄像头、待播放的口头提示、任务等待和服务商流，但不会取消已经提交的 Agent 工作。迟到的麦克风授权和已关闭通话的回调不会影响替换后的 Session；通话记录是通话唯一写入会话的消息。
 
 ## 包集成
 
-Host 通过已声明的包导出提供生成的 Remote 贡献和浏览器安全类型。Client 挂载该贡献，并在 `conversation.input.activity` 注册通话控件。组合包通过静态配置补丁选择这些包；它不修改 `agent-loop`，也不添加第二套智能体历史。
+Host 通过声明的包导出提供生成的 Remote 契约和浏览器安全类型。Client 挂载该契约，把通话控件注册到 `conversation.input.activity`，并单独提供设置页。组合包通过静态 profile 补丁选择这些包，不修改 `agent-loop`，也不新增第二份 Agent 历史。
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -44,45 +80,44 @@ Host 通过已声明的包导出提供生成的 Remote 贡献和浏览器安全�
 
 ## Cordis API
 
-Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — the language sides differ only in locale-specific paired document paths. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../../README.zh.md#与-deepseek-harness-集成), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../../README.zh.md#与-deepseek-harness-集成).
+由 `scripts/gen-cordis-catalog.ts` 从源码生成（doc-sync 中由 `pnpm run verify-cordis-catalog` 校验是否为最新；用 `pnpm run gen-cordis-catalog` 重新生成）。两侧只有本地化后的配对文档路径不同。签名块使用 `ts cordis-catalog` 围栏并保留原始源码 JSDoc；调用模式见[入门](../../README.zh.md#与-deepseek-harness-集成)，框架继承的 `ctx` API 见 [cordis-api/inherited.md](../../README.zh.md#与-deepseek-harness-集成)。
 
 <a id="ctxvoicespeech--voicespeechdoubao"></a>
 
 ### `ctx.voiceSpeech` — `VoiceSpeechDoubao`
 
-Speech audio is transient; the Client owns ordinary Session text submission.
+实时语音是临时的；通话界面和任务转交由 Client 负责。
 
 ```ts cordis-catalog
 /**
- * Read recording and playback preferences without starting provider requests.
- * @param signal - caller cancellation for this Remote request.
- * @returns safe browser settings; credential values are never included.
+ * 读取保存的音色，不发起服务商请求。
+ * @param signal - 本次 Remote 调用的取消信号。
+ * @returns 浏览器安全设置；绝不包含凭据值。
  */
 @Remote catalog(signal: AbortSignal): VoiceSpeechCatalog
 
 /**
- * Transcribe one complete WAV recording without submitting to an Agent.
- * @param request - canonical base64 16 kHz mono PCM16 WAV.
- * @param signal - caller cancellation; settlement waits for transport cleanup.
- * @returns final recognized text, empty when no speech was recognized.
+ * 为调用的 Client 保持一条全双工实时语音会话。
+ * Client 上行 20 毫秒麦克风包并执行模型宣布的工具调用；
+ * Host 双向转发并由宿主持有服务商凭据。
+ * @param request - 本次通话的指令、音色和工具。
+ * @param signal - 调用方取消；关闭服务商会话。
+ * @returns 归一化服务商事件，直到会话关闭。
  */
-@Remote async transcribe(request: VoiceTranscriptionRequest, signal: AbortSignal): Promise<VoiceTranscript>
+@Remote({ mode: 'stream' }) async *realtime(request: RealtimeCallRequest, signal: AbortSignal): RemoteStream<RealtimeEvent, RealtimeUplink>
 
 /**
- * Stream consecutive PCM16 little-endian mono audio chunks for one sentence.
- * @param request - plain text with optional one-request preview preferences.
- * @param signal - caller cancellation; stops and joins the upstream request.
- * @returns base64 audio chunks; a failure after output leaves partial audio.
+ * 用一条临时 Seeduplex 会话合成一句口头提示。
+ * 主通话中挂起的工具调用不受影响，因此 Agent 仍在执行时也能
+ * 用完全相同的通话音色播放。
+ * @param request - 提示文本及可选音色或语速；省略时使用保存的音色。
+ * @param signal - 调用方取消；关闭临时会话。
+ * @returns base64 PCM16 24 kHz 音频。
  */
-@Remote({ mode: 'stream' }) async *synthesize(request: VoiceSynthesisRequest, signal: AbortSignal): RemoteStream<VoiceAudioChunk>
+@Remote async waitSpeech(request: RealtimeWaitSpeechRequest, signal: AbortSignal): Promise<VoiceAudioChunk>
 ```
 
-Types: [RemoteStream](typert.zh.md)
+类型：[RemoteStream](typert.md)
 
-Source: [`packages/experimental/voice-speech-doubao/src/index.ts`](../../packages/experimental/voice-speech-doubao/src/index.ts)
+源码：[`packages/experimental/voice-speech-doubao/src/index.ts`](../../packages/experimental/voice-speech-doubao/src/index.ts)
 <!-- END GENERATED cordis-surface -->
-
-
-## 通话上下文与预设
-
-语音插件不再注册 `personal` 预设或注入基础人设。在任何预设的会话中，开启通话会登记当前 Session，后续模型请求注入已保存的 `callPrompt`；挂断、断连或卸载时撤回。内部 `personalAgent` 接口名称为兼容现有客户端保留，旧 `basePreset`、`basePrompt` 不再生效。

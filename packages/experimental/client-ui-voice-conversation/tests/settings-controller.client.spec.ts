@@ -2,14 +2,13 @@
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { SettingsNamespace } from '@deepseek-ai/dsh-settings/types'
-import type { VoiceSpeechCatalog, VoiceAudioChunk } from '@deepseek-ai/dsh-voice-speech-doubao/types'
-import type { RemoteStreamHandle } from '@deepseek-ai/dsh-typert-protocol'
+import type { VoiceSpeechCatalog } from '@deepseek-ai/dsh-voice-speech-doubao/types'
 import { expect, it, vi } from 'vitest'
 import { VoiceSettingsController, type VoiceSettingsValues } from '../src/client/settings-controller.ts'
 import type { CallAudio } from '../src/client/audio.ts'
 import type { SpeechRemote } from '../src/client/call.ts'
 
-const initial: VoiceSettingsValues = { speaker: 'voice', speechRate: 0, pitch: 0, style: 'natural', threshold: 0.012, minSpeechMs: 200 }
+const initial: VoiceSettingsValues = { speaker: 'voice', speed: 0 }
 function fixture(credentials?: import('../src/client/settings-controller.ts').VoiceSettingsDependencies['credentials']) {
   const snapshot = createSnapshotStore<ConfigFormSnapshot<VoiceSettingsValues>>({ status: 'ready', value: initial,
     base: initial, user: {}, revision: 1, writable: true })
@@ -20,22 +19,19 @@ function fixture(credentials?: import('../src/client/settings-controller.ts').Vo
     return true
   })
   const form: ConfigForm<VoiceSettingsValues> = { ...snapshot, mutate, set: vi.fn(async () => true), unset: vi.fn(async () => true) }
-  const catalog: VoiceSpeechCatalog = { voice: { speaker: 'voice', speechRate: 0, pitch: 0, style: 'natural' },
-    voices: [{ speaker: 'voice', name: 'Voice', styles: ['natural', 'gentle'] }], settingsNamespace: 'voice-speech-doubao' as SettingsNamespace,
-    sampleRate: 24000, silenceMs: 650, maxUtteranceMs: 15000, threshold: 0.012, minSpeechMs: 200, maxTextLength: 600 }
-  const synthesize = vi.fn<SpeechRemote['synthesize']>(() => ({ async *[Symbol.asyncIterator]() { yield { audio: 'AAA=' } },
-    send: vi.fn(), end: vi.fn(), dispose: vi.fn() }))
-  const remote: SpeechRemote = { catalog: vi.fn(async () => ({ ok: true, value: catalog })), synthesize,
-    transcribe: vi.fn(async () => ({ ok: true, value: { text: '' } })) }
+  const catalog: VoiceSpeechCatalog = { voice: { speaker: 'voice', speed: 0 },
+    voices: [{ speaker: 'voice', name: 'Voice' }], settingsNamespace: 'voice-speech-doubao' as SettingsNamespace, maxTextLength: 600 }
+  const waitSpeech = vi.fn<SpeechRemote['waitSpeech']>(async () => ({ ok: true, value: { audio: 'AAA=', sampleRate: 24000 } }))
+  const remote: SpeechRemote = { catalog: vi.fn(async () => ({ ok: true, value: catalog })), realtime: vi.fn() as never, waitSpeech }
   const activate = vi.fn(async () => {}), capture = vi.fn(async () => {}), dispose = vi.fn(async () => {})
-  const audio: CallAudio = { activate, capture, append: vi.fn(),
+  const audio: CallAudio = { activate, capture, append: vi.fn(), setMuted: vi.fn(),
     drain: vi.fn(async () => {}), stopPlayback: vi.fn(), pause: vi.fn(async () => {}), resume: vi.fn(async () => {}), dispose }
   const resume = vi.fn(async () => {}), pauseCalls = vi.fn<() => Promise<() => Promise<void>>>(async () => resume)
   const ensure = vi.fn(async () => {})
   const volume = createSnapshotStore({ volume: 0.8 })
   const controller = new VoiceSettingsController({ remote, credentials, form: () => form, ensure, inherited: () => initial,
     volume, audio: () => audio, pauseCalls })
-  return { controller, snapshot, form, mutate, catalog, remote, synthesize, audio,
+  return { controller, snapshot, form, mutate, catalog, remote, waitSpeech, audio,
     activate, capture, dispose, volume, resume, pauseCalls, ensure }
 }
 async function opened(b: ReturnType<typeof fixture>): Promise<void> {
@@ -45,14 +41,14 @@ async function opened(b: ReturnType<typeof fixture>): Promise<void> {
 
 it('keeps edits in a draft, previews them, and saves Host fields only on Apply', async () => {
   const b = fixture(); await opened(b)
-  b.controller.edit('speechRate', 25); b.controller.edit('volume', 0.4); b.controller.example('Draft preview')
+  b.controller.edit('speed', 25); b.controller.edit('volume', 0.4); b.controller.example('Draft preview')
   expect(b.mutate).not.toHaveBeenCalled(); expect(b.volume.getSnapshot().volume).toBe(0.8)
   b.controller.play()
   await vi.waitFor(() => { expect(b.resume).toHaveBeenCalledOnce() })
-  expect(b.synthesize).toHaveBeenCalledWith({ text: 'Draft preview', voice: { speaker: 'voice', speechRate: 25, pitch: 0, style: 'natural' } }, expect.any(AbortSignal))
+  expect(b.waitSpeech).toHaveBeenCalledWith({ text: 'Draft preview', speaker: 'voice', speed: 25 }, expect.any(AbortSignal))
   expect(b.pauseCalls).toHaveBeenCalledOnce(); expect(b.capture).not.toHaveBeenCalled(); expect(b.mutate).not.toHaveBeenCalled()
   await b.controller.apply()
-  expect(b.mutate).toHaveBeenCalledOnce(); expect(b.mutate.mock.calls[0]![0]).toHaveLength(6)
+  expect(b.mutate).toHaveBeenCalledOnce(); expect(b.mutate.mock.calls[0]![0]).toHaveLength(2)
   expect(b.mutate.mock.calls[0]![0].some(op => op.path.includes('volume'))).toBe(false)
   expect(b.volume.getSnapshot().volume).toBe(0.4); expect(b.controller.state.getSnapshot().open).toBe(false)
   await b.controller.dispose()
@@ -60,8 +56,8 @@ it('keeps edits in a draft, previews them, and saves Host fields only on Apply',
 
 it('discards cancelled edits and restores inherited fields through unset operations', async () => {
   const b = fixture(); await opened(b)
-  b.controller.edit('pitch', 4); b.controller.close(); await opened(b)
-  expect(b.controller.state.getSnapshot().draft?.pitch).toBe(0); expect(b.mutate).not.toHaveBeenCalled()
+  b.controller.edit('speed', 4); b.controller.close(); await opened(b)
+  expect(b.controller.state.getSnapshot().draft?.speed).toBe(0); expect(b.mutate).not.toHaveBeenCalled()
   b.controller.defaults(); await b.controller.apply()
   expect(b.mutate.mock.calls[0]![0].every(op => op.op === 'unset')).toBe(true)
   await b.controller.dispose()
@@ -80,22 +76,19 @@ it('waits for shared form initialization before exposing editable preferences', 
 })
 
 it('aborts and joins preview before another playback can take ownership', async () => {
-  const b = fixture(), exited = Promise.withResolvers<undefined>()
-  b.synthesize.mockImplementation((
-    _request: Parameters<SpeechRemote['synthesize']>[0], signal?: AbortSignal,
-  ): RemoteStreamHandle<VoiceAudioChunk, never> => ({
-    async *[Symbol.asyncIterator]() {
-      await new Promise<void>((resolve) => { signal?.addEventListener('abort', () => { resolve() }, { once: true }) })
-      await exited.promise
-    }, send: vi.fn(), end: vi.fn(), dispose: vi.fn(),
-  }))
+  const b = fixture()
+  b.waitSpeech.mockReturnValueOnce(new Promise(() => {}) as never)
   await opened(b); b.controller.play()
-  await vi.waitFor(() => { expect(b.synthesize).toHaveBeenCalledOnce() })
-  b.controller.close(); b.controller.open('New draft'); b.controller.play()
-  expect(b.synthesize).toHaveBeenCalledOnce(); expect(b.resume).not.toHaveBeenCalled()
+  await vi.waitFor(() => { expect(b.waitSpeech).toHaveBeenCalledOnce() })
+  b.controller.close()
+  await vi.waitFor(() => { expect(b.resume).toHaveBeenCalledOnce(); expect(b.controller.state.getSnapshot().preview).toBe(false) })
+  b.controller.open('New draft')
+  await vi.waitFor(() => { expect(b.controller.state.getSnapshot().draft).toBeDefined() })
+  b.controller.play()
+  await vi.waitFor(() => { expect(b.waitSpeech).toHaveBeenCalledTimes(2) })
   const disposed = b.controller.dispose()
-  exited.resolve(undefined); await disposed
-  expect(b.resume).toHaveBeenCalledOnce(); expect(b.dispose).toHaveBeenCalled()
+  await disposed
+  expect(b.dispose).toHaveBeenCalled()
 })
 
 it('joins an admitted Apply during disposal and ignores its late local continuation', async () => {
@@ -131,7 +124,16 @@ it('contains activation failure while pause is pending and restores the call onc
   const closing = b.controller.dispose()
   paused.resolve(b.resume)
   await closing
-  expect(b.resume).toHaveBeenCalledOnce(); expect(b.synthesize).not.toHaveBeenCalled()
+  expect(b.resume).toHaveBeenCalledOnce(); expect(b.waitSpeech).not.toHaveBeenCalled()
+})
+
+it('reports a failed preview without pausing the call for good', async () => {
+  const b = fixture(); await opened(b)
+  b.waitSpeech.mockResolvedValueOnce({ ok: false } as never)
+  b.controller.play()
+  await vi.waitFor(() => { expect(b.controller.state.getSnapshot().failure).toBe('previewError') })
+  expect(b.resume).toHaveBeenCalledOnce()
+  await b.controller.dispose()
 })
 
 it('stores new credentials only on Apply and never sends them into profile settings', async () => {
@@ -156,4 +158,16 @@ it('discards credential drafts on Cancel without writing or persisting them', as
   expect(set).not.toHaveBeenCalled()
   expect(b.controller.state.getSnapshot().credentialDraft).toEqual({})
   await b.controller.dispose()
+})
+it('plays one explicit call-sheet sample and restores the paused call', async () => {
+  const b = fixture()
+  await opened(b)
+  b.waitSpeech.mockClear()
+  const done = b.controller.previewSample('Sample sentence', { speaker: 'other-voice', speed: 30 })
+  await vi.waitFor(() => {
+    expect(b.waitSpeech).toHaveBeenCalledWith({ text: 'Sample sentence', speaker: 'other-voice', speed: 30 }, expect.any(AbortSignal))
+  })
+  await done
+  expect(b.pauseCalls).toHaveBeenCalled()
+  expect(b.resume).toHaveBeenCalled()
 })

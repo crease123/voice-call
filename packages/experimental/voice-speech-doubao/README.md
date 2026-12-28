@@ -1,5 +1,5 @@
 ---
-description: "Configure DeepSeek and Doubao speech recognition and streaming spoken replies for voice conversations."
+description: "Doubao realtime voice sessions, credentials, and hold-phrase synthesis for the voice call plugin."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Transcribe recorded speech and hear generated text through DeepSeek by default, with optional Doubao support. Use this optional package with the voice conversation bundle for hands-free conversations with the existing Agent. Speech credentials stay on the Host, and audio is transient. Recognition and synthesis use the selected provider resources and incur their provider charges.
+Own Doubao credentials and one realtime WebSocket per voice call. Use this optional package with the voice conversation bundle for hands-free realtime conversations with the existing Agent. Speech credentials stay on the Host, audio is transient, and provider usage is charged to your own account.
 
 ## Table of Contents
 
@@ -27,29 +27,36 @@ Transcribe recorded speech and hear generated text through DeepSeek by default, 
 
 The [voice conversation bundle](../voice-conversation-bundle/README.md) composes this package with its browser controls; custom compositions mount it alongside Credentials and Typert.
 
-Open Settings → Voice conversation to choose a voice, speech rate, and detection sensitivity; pitch and delivery are under More options. Preview uses the current draft without saving or creating a Session message. Apply saves voice and detection preferences through the current Host profile’s writable configuration. Playback volume is stored separately in the Client. Follow the bundle’s [source profile setup](../voice-conversation-bundle/README.md#source-checkout) to keep these writes effective.
+Open Settings → Voice call to choose the Doubao voice and speech rate. Preview uses the current draft without saving or creating a Session message. Apply saves preferences through the current Host profile’s writable configuration. Playback volume is stored separately in the Client. Follow the bundle’s [source profile setup](../voice-conversation-bundle/README.md#source-checkout) to keep these writes effective.
 
 ```yaml
 - id: voice-speech-doubao
   name: '@deepseek-ai/dsh-voice-speech-doubao'
 ```
 
-Configure credentials through the [credential service](../../../README.md#credentials). `apiKeyEnv` names the new-console speech API key reference and defaults to `SPEECH_API_KEY`. When that reference has no value, `appIdEnv` and `accessTokenEnv` name the old-console application and access-token references, defaulting to `SPEECH_APP_ID` and `SPEECH_ACCESS_TOKEN`. These fields contain reference names, never secret values. The selected ASR and TTS resources must be enabled for the same speech account.
+Configure credentials through the [credential service](../../../README.md#credentials). `apiKeyEnv` names the new-console speech API key reference and defaults to `SPEECH_API_KEY`. When that reference has no value, `appIdEnv` and `accessTokenEnv` name the old-console application and access-token references, defaulting to `SPEECH_APP_ID` and `SPEECH_ACCESS_TOKEN`. These fields contain reference names, never secret values. The realtime dialogue resource must be enabled for the same speech account.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `asrResourceId` / `ttsResourceId` | `volc.seedasr.sauc.duration` / `seed-tts-2.0` | Resources granted to the configured credentials. |
-| `speaker` | `zh_female_xiaohe_uranus_bigtts` | Voice compatible with the TTS resource. |
-| `speechRate` / `pitch` / `style` | `0` / `0` / `natural` | Integer speech rate from `-50` to `100`, integer pitch from `-12` to `12`, and `natural`, `gentle`, or `lively` delivery. |
-| `sampleRate` | `24000` | Synthesis PCM rate; recognition always uses 16 kHz. |
-| `timeoutMs` | `60000` | Overall deadline for one recognition or synthesis request. |
-| `silenceMs` / `maxUtteranceMs` / `threshold` | `650` / `15000` / `0.012` | Browser silence, recording duration, and RMS detection settings. |
-| `minSpeechMs` | `200` | Continuous speech required before recording and interruption, from `0` to `1000` ms and no longer than `maxUtteranceMs`; `0` triggers immediately. |
-| `maxAudioBytes` / `maxTextLength` | `1048576` / `600` | Maximum WAV bytes and Unicode code points per text request. |
+| `speaker` | `zh_female_xiaohe_uranus_bigtts` | Voice used by the realtime session and by hold phrases. |
+| `speed` | `0` | Integer provider rate from `-50` to `100`. |
+| `realtimeUrl` | `wss://openspeech.bytedance.com/api/v3/duplex/realtime/dialogue` | Full-duplex dialogue endpoint. |
+| `realtimeResourceId` | `volc.speech.dialog` | Resource granted to realtime dialogue. |
+| `realtimeAppKey` | `PlgvMymc7f3tQnJ6` | Fixed old-console application key; ignored when the API-key reference has a value. |
+| `realtimeMaxQueueBytes` | `4194304` | Maximum queued normalized events for one call. |
+| `realtimeVideoUrl` | `wss://openspeech.bytedance.com/api/v3/realtime` | SeedRealtime 1.0 video-call endpoint. |
+| `realtimeVideoModel` | `1.3.0.0` | Fixed SeedRealtime 1.0 session model. |
+| `realtimeMaxImageBytes` | `163840` | Maximum decoded camera-frame bytes. |
+| `timeoutMs` | `60000` | Overall deadline for one hold phrase or preview. |
+| `maxTextLength` / `maxSynthesisBytes` | `600` / `8388608` | Unicode code points per phrase and decoded PCM bytes per synthesis. |
 
-The [voice conversation subsystem](../../../docs/voice-conversation.md) documents the accepted fields and integration behavior. Provider URLs require TLS, except loopback HTTP or WebSocket addresses used for local protocol fixtures. Missing credentials, invalid input, provider errors, and deadlines produce typed Remote failures; the package performs no automatic provider retry or fallback.
+With `SPEECH_API_KEY`, the Host authenticates with `X-Api-Key`. Otherwise it uses the legacy console pair plus `realtimeResourceId` and `realtimeAppKey`. Tool declarations, `delegate_to_agent` execution, and browser call controls belong to the Client.
 
-The voice choices include Xiaohe 2.0, Vivi 2.0, Yunzhou 2.0, and Xiaotian 2.0. A deployment’s custom speaker remains available with natural delivery. Gentle and lively delivery use provider instructions whose effect depends on the text. Voice and detection fields update without replacing the service; synthesis captures its preferences when each request starts, so accepted audio keeps its original selection and later sentences use the saved values.
+A video request selects SeedRealtime 1.0 through `RealtimeCallRequest.video`. The Host switches endpoint and model, declares `extension.video` (JPEG at 2 FPS) at the root of `session.create`, and forwards `input_image_buffer.append` frames. This endpoint accepts API Keys only; legacy console credentials are rejected. Downstream `response.created`, `response.canceled`, and `response.done` drive playback state; transcription events are captions only.
+
+The [voice conversation subsystem](../../../docs/voice-conversation.md) documents the accepted fields and integration behavior. Provider URLs require TLS, except loopback WebSocket addresses used for local protocol fixtures. Missing credentials, invalid input, provider errors, and deadlines produce typed Remote failures; the package performs no automatic provider retry or fallback.
+
+The voice choices include Xiaohe 2.0, Vivi 2.0, Yunzhou 2.0, and Xiaotian 2.0. A deployment’s custom speaker remains available. Voice fields update without replacing the service; each new call and preview captures the saved selection when it starts.
 
 -----
 
@@ -59,11 +66,13 @@ The voice choices include Xiaohe 2.0, Vivi 2.0, Yunzhou 2.0, and Xiaotian 2.0. A
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-The authenticated `voiceSpeech` Remote accepts a complete canonical 16 kHz mono PCM16 WAV and sends it to the selected ASR endpoint (multipart WAV for DeepSeek, gzip-framed audio for Doubao). It returns recognized text without activating an Agent. The Client submits that text through ordinary Session messaging, so Session access and tool permissions retain their existing owners.
+`realtime` opens one full-duplex Seeduplex session for the calling Client as a Typert stream with a Client-to-Host uplink. The Client sends 20 ms PCM16 packets at 16 kHz, tool results under the provider call id, mute and cancel commands, and optional JPEG camera frames; the Host holds credentials, forwards both directions, and normalizes provider events. There is no overall realtime deadline: the Client owns hang-up, while the configured `timeoutMs` bounds connection setup.
 
-Synthesis sends each requested sentence to the unidirectional SSE endpoint and returns bounded base64 PCM16 little-endian mono chunks. It rejects malformed frames and requires explicit provider completion; a failure after output leaves partial audio and remains visible to the caller. Each operation resolves current credentials, applies its deadline, and owns its upstream transport. Caller cancellation and plugin disposal abort accepted operations and await transport cleanup.
+`waitSpeech` opens a throwaway Seeduplex session, asks it to read one short phrase, and returns 24 kHz PCM16. It never touches the live call’s pending tool invocation, so the phrase can play while the Agent still runs and keeps the exact call voice.
 
-[index.ts](src/index.ts) owns configuration, Remote calls, credentials, and lifetimes; [protocol.ts](src/protocol.ts) owns WAV validation and provider protocols. Only published package exports are imported, so the package can be maintained in an independent workspace.
+Each provider frame is bounded, binary or malformed traffic fails with a stable protocol identity, and a slow consumer trips the bounded downlink queue instead of growing memory. Caller cancellation and plugin disposal abort accepted operations and await transport cleanup.
+
+[index.ts](src/index.ts) owns configuration, Remote calls, credentials, and lifetimes; [realtime.ts](src/realtime.ts) owns session framing and event normalization; [realtime-call.ts](src/realtime-call.ts) owns one provider socket; [realtime-tts.ts](src/realtime-tts.ts) owns hold-phrase synthesis. Only published package exports are imported, so the package can be maintained in an independent workspace.
 
 </details>
 
@@ -81,7 +90,7 @@ Synthesis sends each requested sentence to the unidirectional SSE endpoint and r
 <a id="model-experience"></a>
 ## Model Experience
 
-None, as this package transcribes and synthesizes transient audio without constructing model requests.
+The voice model inside the realtime session sees the session instructions and one declared tool, `delegate_to_agent`. This package does not construct ordinary model requests; the Client owns delegation and the call receipt.
 
 #### KV Cache effect
 
@@ -91,9 +100,9 @@ No direct effect; the Agent's ordinary text messages determine model history.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- Recognition begins after a complete utterance is recorded; partial transcripts and end-to-end audio models are not exposed.
-- Audio is not retained as a Session attachment or offered for replay. Base64 adds transport overhead.
-- Provider availability and resource access require real-account verification; local tests use HTTP and WebSocket fixtures without paid API calls.
+- Provider availability, resource access, and voice quality require real-account verification; local tests use WebSocket fixtures without paid API calls.
+- Session framing follows the Seeduplex 3.0 protocol; provider changes can require a package update rather than configuration.
+- Hold phrases are fixed Chinese pools chosen by task wording; other languages fall back to the same pools until translated pools are added.
 
 -----
 
@@ -103,20 +112,6 @@ No direct effect; the Agent's ordinary text messages determine model history.
 <details>
 <summary>Maintainer context — click to expand</summary>
 
-Protocol tests use local HTTP and WebSocket fixtures. The optional [real-provider test](tests/speech.e2e.ts) requires `DSH_VOICE_REAL_API=1` and either `SPEECH_API_KEY` or both `SPEECH_APP_ID` and `SPEECH_ACCESS_TOKEN` in the process environment:
-
-```sh
-DSH_VOICE_REAL_API=1 node_modules/.bin/vitest run --config vitest.e2e.config.ts packages/experimental/voice-speech-doubao/tests/speech.e2e.ts
-```
-
-Set `SPEECH_ASR_RESOURCE_ID`, `SPEECH_TTS_RESOURCE_ID`, or `SPEECH_TTS_SPEAKER` when the account uses different resources or a different voice. This test makes paid provider requests; local protocol tests do not verify account access.
+Protocol tests use local WebSocket fixtures. To exercise a real account, set `SPEECH_API_KEY` (or `SPEECH_APP_ID` and `SPEECH_ACCESS_TOKEN`) in the process environment and run a manual call from the app; the repository no longer ships a paid end-to-end speech test.
 
 </details>
-
-### Speech providers and call view
-
-ASR and TTS default to DeepSeek and reuse the Host credential reference `DEEPSEEK_API_KEY`. No separate Volcengine credentials are needed for DeepSeek. Voice settings select ASR and TTS independently between DeepSeek and Doubao. DeepSeek offers Stella and Tide at 24 kHz; rate, pitch, and delivery controls apply to Doubao only. Apply provider changes before previewing and restart active calls. Doubao retains its existing `SPEECH_API_KEY` or application/token configuration. Provider endpoints and credential references remain configurable on the Host; secrets never enter browser preferences.
-
-DeepSeek ASR uploads each completed WAV utterance; TTS uses WebSocket PCM with explicit completion checks. The call view hides the text editor while preserving the draft, shows five compact monochrome bars responding to microphone RMS, and retains status, warnings, and hangup. Reduced-motion preferences disable visual motion.
-
-Doubao credentials can be entered directly in Voice call settings: API key, or legacy App ID and Access token. Apply writes secrets to the Host credential store; blank inputs retain saved values, Cancel clears drafts, and saved values are never returned or stored in profile patches. Environment-supplied credentials may be read-only. Credentials are saved before ordinary preferences; if a later write fails, already accepted credentials remain saved.

@@ -1,5 +1,5 @@
 ---
-description: "Continuous voice calls in the existing conversation composer, including microphone capture, automatic submission, spoken replies, and interruption."
+description: "Realtime full-duplex voice and video calls in the existing conversation composer, with live captions, Agent delegation, and a call receipt."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Talk to the current agent through the conversation composer and hear its replies as they arrive. Pauses end utterances and submit recognized text automatically. The call keeps the Session’s model, tools, permissions, and visible history. Starting a call requires microphone access and the optional Doubao speech service.
+Talk to the current agent in a realtime full-duplex call and hear replies as they are spoken. The provider decides when a turn ends and when you interrupt, live captions follow the exchange, and anything that needs the computer is delegated to this conversation’s Agent. The call keeps the Session’s model, tools, permissions, and visible history. Starting a call requires microphone access and the optional Doubao realtime service.
 
 ## Table of Contents
 
@@ -25,19 +25,31 @@ Talk to the current agent through the conversation composer and hear its replies
 <a id="use-this-package"></a>
 ## Use this package
 
-The [voice conversation bundle](../voice-conversation-bundle/README.md) pairs this Client with its Host speech service. Disable the separate [Voice input](the separate Voice input bundle) bundle first because both use the same single composer activity slot. The Client reads recording limits and synthesis preferences from the [speech catalog](../voice-speech-doubao/README.md#use-this-package).
+The [voice conversation bundle](../voice-conversation-bundle/README.md) pairs this Client with its Host realtime service. Disable the separate [Voice input](the separate Voice input bundle) bundle first because both use the same single composer activity slot. The Client reads the saved voice from the [realtime catalog](../voice-speech-doubao/README.md#use-this-package).
 
-Choose Start voice call in the composer and grant microphone access. Speak a sentence and pause to submit it. The existing conversation displays the recognized user message, Agent output, and any tool approval. Live replies to this call’s voice submissions and delivered scheduled reminders are spoken. Schedule-change notices and replies to separately typed messages remain silent.
+Choose Start voice call in the composer and grant microphone access. Speak naturally; the provider detects the end of your turn, and the assistant replies aloud while captions follow the exchange. The existing conversation displays delegated Agent work and any tool approval.
 
-Select Personal Agent when starting a new conversation to use its own persona and call rules. Settings → Personal Agent edits both prompts, with a read-only preview of saved rules. Draft changes do not affect the Agent. Saving applies at the next model request; Cancel reloads the latest saved values after an external edit conflict.
+Settings → Voice call edits the call mode, voice, speech rate, and playback volume. Preview speaks the draft text with the draft voice and volume; it neither saves preferences nor adds a Session message. During a call, preview pauses microphone admission and playback, then restores the call without cancelling Agent work. Apply saves Host voice preferences through writable profile configuration and separately stores this Client’s playback volume. Use the bundle’s [source profile setup](../voice-conversation-bundle/README.md#source-checkout) when running from this checkout.
 
-Open Settings → Voice conversation to edit the voice, speech rate, playback volume, and speech detection. More options contains pitch and delivery. Preview speaks the draft text with the draft voice and volume; it neither saves preferences nor adds a Session message. During a call, preview pauses microphone admission and automatic playback, then restores the call without cancelling Agent work. Apply saves Host voice and detection preferences through writable profile configuration and separately stores this Client’s playback volume; Cancel discards the draft. Use the bundle’s [source profile setup](../voice-conversation-bundle/README.md#source-checkout) when running from this checkout.
+### Realtime call
 
-Lower interruption sensitivity raises the microphone RMS threshold and requires louder speech. Continuous speech before triggering defaults to `200` ms and accepts `0`–`1000` ms; `0` triggers immediately. Both settings control automatic recording and interruption. The detector retains the latest `1` second before speech onset together with the candidate speech; weak audio and brief gaps reset confirmation without clearing this buffer. The buffer is shortened when necessary to reserve onset confirmation and trailing silence within the configured recording limit. Pausing capture or completing an utterance clears it.
+One call holds one Doubao Seeduplex session: 20 ms microphone packets go up, 24 kHz PCM comes back, and the provider owns turn detection and interruption. Starting a call opens a centered call sheet: a sound-blob avatar and activity dots, phase and timer, two live caption lines, microphone and playback mute, a camera toggle in video calls, and one red hangup. Its gear reveals a voice deck — a speed slider and voice cards with one-tap previews; selecting a voice or speed saves the Host preference for the next call. The chat button collapses the sheet to the composer call bar, which reopens it; the call keeps running either way.
 
-Speak during an answer to stop playback and request cancellation of the running Agent turn. The next voice submission waits for that turn to stop. Interruption removes this call’s own voice input if it is still queued; other pending Session messages remain. If cancellation fails or the call cannot confirm whether its input has started, the call ends and asks you to use the conversation’s Stop control. Cancellation does not undo completed tool operations.
+The voice model declares one tool, `delegate_to_agent`. A request that needs the computer is submitted as an ordinary queued user message to the same Session, and the call waits for that turn to end. The Agent’s final text returns to the voice model, which summarizes it aloud. A task-appropriate holding phrase is spoken in the call voice while the Agent works. Small talk never reaches the Session, so it adds no Session history or tool work.
 
-Hang up releases capture, playback, and voice requests; already submitted Agent work remains under ordinary Session control. Session changes and plugin unloading close the call. Hiding the page pauses microphone input and playback while retaining the call; returning to the page resumes it. A synthesis failure skips that sentence and shows a warning while capture and subsequent replies continue; the warning clears when you speak again. Recognition, playback, connection, and submission errors stop the call and leave localized recovery advice. An unconfirmed submission is not automatically resent; inspect the conversation before retrying.
+Speaking during a reply stops playback and sends a cancel to the provider. Speaking while a delegated task runs releases the voice model immediately: the Agent turn keeps running, and its result remains in the conversation for text follow-up. Approval prompts still appear in the app.
+
+Hanging up queues a short call receipt built from the bounded voice transcript, so the conversation records the decisions and next steps that were actually confirmed. If the receipt cannot be queued, the call ends normally and the call button shows a localized warning.
+
+### Video call mode
+
+Choose **Video call (Doubao SeedRealtime)** as the call mode. Starting a call requests the camera, shows a local preview above the captions, and adds a camera toggle. The Client samples JPEG at a 720p short edge and at most 2 FPS, lowering quality step by step when a frame exceeds roughly 100 KB; frames and microphone packets share one SeedRealtime connection. Sampling stops while the page is hidden, a preview plays, or the camera is off; turning it off releases the device.
+
+SeedRealtime playback follows `response.created`, `response.canceled`, and `response.done`; transcription events are captions only. The model replies with voice only and generates no video avatar. A denied camera permission, an interrupted device, or an unsupported browser ends the call with a matching error, and you can switch back to voice mode and retry. This mode needs a Doubao API Key and the SeedRealtime 1.0 resource; legacy console credentials cannot open it.
+
+### Visibility and teardown
+
+Hiding the page pauses microphone input and playback while retaining the call; returning resumes it. A settings preview pauses the call the same way. Session changes and plugin unloading close the call without cancelling Agent work. Microphone, playback, camera, hold phrase, delegation wait, and provider stream all close on hangup; late microphone grants and callbacks from a closed call cannot affect a replacement Session.
 
 -----
 
@@ -47,11 +59,11 @@ Hang up releases capture, playback, and voice requests; already submitted Agent 
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-The plugin mounts the generated speech Remote and contributes one `conversation.input.activity` control. One call retains its exact Session binding and owns its microphone, event subscriptions, request cancellation, and audio queue. AudioWorklet capture produces mono samples; utterance detection emits a bounded complete recording, and the Host returns its transcript.
+The plugin mounts the generated realtime Remote and contributes one `conversation.input.activity` control plus a settings section. One call retains its exact Session binding and owns its microphone, playback, camera, and provider stream; it cancels no Agent work.
 
-Recognized text follows ordinary identified Session submission without changing the unsent draft. Playback admits live Assistant text from the corresponding voice-request turns and from delivered scheduled reminders, identified by their Schedule source and reminder prefix. Schedule-change notices, separately typed messages, tool output, reasoning, and history baselines are excluded. Sentence splitting keeps an unfinished suffix and drops fragments containing no Unicode letters or numbers, including standalone punctuation, Markdown markers, and emoji. Synthesis streams PCM, and WebAudio preserves sentence order. Failed or cancelled attempts discard unplayed speech; a model retry can speak text again.
+[The call controller](src/client/realtime-call.ts) owns the provider stream, 20 ms packetization, captions, phases, muting, delegation, the receipt, and pause leases. [Audio](src/client/audio.ts) owns the AudioWorklet microphone and ordered PCM playback through one master gain. [Camera](src/client/camera.ts) samples bounded JPEG frames. [Agent delegation](src/client/agent-delegate.ts) submits one queued Session prompt and collects exactly that turn’s final text.
 
-The [call controller](src/client/call.ts) owns request and cancellation ordering; [Assistant admission](src/client/output.ts) owns live-reply selection; [audio](src/client/audio.ts) owns browser resources. The Client imports sibling functionality only through declared public package exports. Run the repository’s focused output test with `pnpm run test:voice-output`. Run the Client tests with `pnpm exec vitest run --config scripts/vitest.config.mts`; set `DSH_HARNESS_ROOT` when the matching Harness checkout is not the adjacent `deepseek-harness` directory.
+The Client imports sibling functionality only through declared public package exports. Run the Client tests with `pnpm exec vitest run --config scripts/vitest.config.mts`; set `DSH_HARNESS_ROOT` when the matching Harness checkout is not the adjacent `deepseek-harness` directory. The UI suites resolve Harness client sources through that checkout, so they do not load against published package copies alone.
 
 </details>
 
@@ -61,7 +73,7 @@ The [call controller](src/client/call.ts) owns request and cancellation ordering
 ## Further Exploration
 
 - [Voice conversation bundle](../voice-conversation-bundle/README.md): opt-in profile composition.
-- [Doubao speech](../voice-speech-doubao/README.md): credentials, synthesis voice, and provider limits.
+- [Doubao realtime service](../voice-speech-doubao/README.md): credentials, voice, and provider limits.
 - [Voice conversation subsystem](../../../docs/voice-conversation.md): transient audio and Session ownership.
 
 -----
@@ -69,26 +81,32 @@ The [call controller](src/client/call.ts) owns request and cancellation ordering
 <a id="model-experience"></a>
 ## Model Experience
 
-### Recognized user messages
+### Delegated work
 
 #### What the model sees
 
-The model receives trimmed `VoiceTranscript.text` as an ordinary `user/message` in the existing Session. The plugin adds no system prompt, tool schema, raw recording, synthesis audio, or playback state.
+The Session Agent receives the delegated task as an ordinary `user/message` in the existing conversation. The voice model itself only sees the declared `delegate_to_agent` tool and the returned text.
 
 #### Token effect
 
-Each nonempty accepted transcript adds its ordinary user-text tokens and starts the Session’s normal Agent work. Speech recognition and synthesis add no separate LLM request.
+Each delegation adds its task and the Agent’s turn to the conversation, exactly like typed input. Small talk inside the realtime session adds no tokens to the conversation history.
 
 #### KV Cache effect
 
-Recognized messages extend existing Session history through the ordinary submission path. The plugin does not rewrite earlier model messages; Session assembly and the configured model provider own cache reuse.
+Delegated messages extend existing Session history through the ordinary submission path. The plugin does not rewrite earlier model messages.
+
+### Call receipt
+
+Hanging up queues one ordinary user message containing the bounded voice transcript and asks for a short receipt. That is a normal Agent turn: it can be inspected, stopped, or ignored like any other message, and it is the only message the call adds to the conversation.
 
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- Recognition waits for a pause or the configured utterance limit; partial transcripts while speaking are unavailable. Voice detection uses microphone energy, so background noise and loudspeaker echoes can trigger unintended submissions or interruptions.
+- The call depends on the provider’s full-duplex service and its tool-call support. A delegated task that needs approval, or one that takes longer than two minutes, cannot be completed entirely by voice; its result stays in the conversation for text follow-up.
+- Hold phrases are Chinese; other languages fall back to the same pools until translated pools are added.
 - Browsers need AudioWorklet, WebAudio, and secure-context microphone access. Audio is transient and cannot be replayed from Session history. Host credentials and provider resources require separate configuration.
+- Video sessions accept only a Doubao API Key with SeedRealtime enabled.
 
 -----
 
@@ -98,18 +116,6 @@ Recognized messages extend existing Session history through the ordinary submiss
 <details>
 <summary>Working context for maintainers — click to expand</summary>
 
-None.
+The Client bundle is built by `tsdown.client.config.ts` against the module table pinned in the root repository guide. Regenerate the Remote contract with the repository’s `pnpm run regen:typert` whenever a Host `@Remote` method or its request type changes.
 
 </details>
-
-### Speech providers and call view
-
-ASR and TTS default to DeepSeek and reuse the Host credential reference `DEEPSEEK_API_KEY`. No separate Volcengine credentials are needed for DeepSeek. Voice settings select ASR and TTS independently between DeepSeek and Doubao. DeepSeek offers Stella and Tide at 24 kHz; rate, pitch, and delivery controls apply to Doubao only. Apply provider changes before previewing and restart active calls. Doubao retains its existing `SPEECH_API_KEY` or application/token configuration. Provider endpoints and credential references remain configurable on the Host; secrets never enter browser preferences.
-
-DeepSeek ASR uploads each completed WAV utterance; TTS uses WebSocket PCM with explicit completion checks. The call view hides the text editor while preserving the draft, shows five compact monochrome bars responding to microphone RMS, and retains status, warnings, and hangup. Reduced-motion preferences disable visual motion.
-
-Voice conversation is a dedicated item in the Settings sidebar. Select it to configure speech providers, voices, preview, and speech detection directly; there is no nested General settings dialog.
-
-Doubao credentials can be entered directly in Voice call settings: API key, or legacy App ID and Access token. Apply writes secrets to the Host credential store; blank inputs retain saved values, Cancel clears drafts, and saved values are never returned or stored in profile patches. Environment-supplied credentials may be read-only. Credentials are saved before ordinary preferences; if a later write fails, already accepted credentials remain saved.
-
-In Settings → Voice call instructions, **Restore defaults** stages the built-in call instructions. Choose **Save** to apply them to subsequent model requests, or **Cancel** to retain the saved instructions. Restoring call instructions preserves base instructions.

@@ -3,41 +3,38 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/experimental/voice-conversation-bundle/README.md
 /:
-  en: fa09c0b3be4bfa38
-  zh: 93bfd401aa612c29
+  en: 293f2128fda0d234
+  zh: 50521c7bb736c30c
 /deepseek-ai-dsh-voice-conversation-bundle:
   en: 3168ae86a318e419
   zh: af45ee9fdc350c78
 /deepseek-ai-dsh-voice-conversation-bundle/summary:
-  en: 9ae5733987a405a3
-  zh: e7fa6992990c9c0b
+  en: 79eed9bf6b29388d
+  zh: 390255f9f54bcdbd
 /deepseek-ai-dsh-voice-conversation-bundle/table-of-contents:
   en: d152484eb41ac6b4
-  zh: 364c80ee00a374ff
+  zh: 4fc86977eb87a01a
 /deepseek-ai-dsh-voice-conversation-bundle/use-this-package:
-  en: 988e06e58c00498d
-  zh: 0e570efd5196c7f2
+  en: 07cc06be00daaa19
+  zh: 4757e6f8db5efb64
 /deepseek-ai-dsh-voice-conversation-bundle/use-this-package/source-checkout:
-  en: 486be60e5e02733f
-  zh: 2bcc0d980982c7bf
+  en: aa7b581aa909b806
+  zh: 9d0c6e7c8138fcb2
 /deepseek-ai-dsh-voice-conversation-bundle/use-this-package/talk-to-the-agent:
-  en: ca114cb2314e1094
-  zh: 56e3e01de88954b7
+  en: 5ec1cba19bc1ce2a
+  zh: 89a79a84ece6e506
 /deepseek-ai-dsh-voice-conversation-bundle/understand-the-implementation:
-  en: 96b589ca5c4b56dc
-  zh: d29df2e15ed57444
+  en: 613b4839536ea683
+  zh: 2694140a14ac1bb5
 /deepseek-ai-dsh-voice-conversation-bundle/further-exploration:
   en: 787ac87651c2e6d4
-  zh: 69b84756b8e9f9f1
+  zh: 79a3f17aaf7804ed
 /deepseek-ai-dsh-voice-conversation-bundle/model-experience:
-  en: 0a095def228a5bf8
-  zh: 00d4caad2790fad1
-/deepseek-ai-dsh-voice-conversation-bundle/model-experience/kv-cache-effect:
-  en: d9bf87dfb7dc83bf
-  zh: 49e61246942d9679
+  en: 2bcebe744f46d328
+  zh: 38700846282533a7
 /deepseek-ai-dsh-voice-conversation-bundle/known-limitations-and-deferred-work:
-  en: e885f47cf0a3836a
-  zh: f6a947d882013e3b
-/deepseek-ai-dsh-voice-conversation-bundle/known-limitations-and-deferred-work/dev-note:
-  en: e67f633dc6fe7773
-  zh: 3bb0c20c93f16f98
+  en: 44215f6261c8e0b9
+  zh: b9a297ed1121014e
+/deepseek-ai-dsh-voice-conversation-bundle/dev-note:
+  en: b75c8458928b72b9
+  zh: 45e76642489dcc3c

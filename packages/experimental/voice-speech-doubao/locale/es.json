@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Speech services",
-    "description": "Reconoce el habla y reproduce respuestas con voces configurables de Doubao."
+    "title": "Servicios de voz",
+    "description": "Sesiones en tiempo real de Doubao, credenciales y síntesis de frases de espera."
   }
 }

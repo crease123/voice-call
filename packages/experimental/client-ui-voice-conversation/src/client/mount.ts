@@ -15,10 +15,13 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { publishVoiceLevel } from './levels.ts'
 import { BrowserCallAudio } from './audio.ts'
-import { VoiceCall, type CallState } from './call.ts'
+import type { CallState, VoiceCallHandle } from './call.ts'
+import { RealtimeVoiceCall } from './realtime-call.ts'
 import { VoiceConversation, type VoiceConversationInjected } from './VoiceConversation.tsx'
+import { VoiceCallOverlay, type VoiceCallOverlayInjected } from './VoiceCallOverlay.tsx'
+import { VOICE_KEYS, type VoiceMenuState } from './voice-menu.ts'
 import { NS, en, zh, ja, es, fr, de, ru, pt } from './locales.ts'
-import { VoiceSettingsController, createVoiceVolume, type VoiceSettingsValues } from './settings-controller.ts'
+import { createVoiceMode, VoiceSettingsController, createVoiceVolume, type VoiceSettingsValues } from './settings-controller.ts'
 import { VoiceSettingsPage, type VoiceSettingsInjected } from './VoiceSettings.tsx'
 import { SETTINGS_NS, settingsEn, settingsZh, settingsJa, settingsEs, settingsFr, settingsDe, settingsRu, settingsPt } from './settings-locales.ts'
 
@@ -34,8 +37,9 @@ export const inject = ['remote', 'slots', 'locale', 'sessions', 'configForms', '
 
 function registerUi(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(NS, { en, zh, ja, es, fr, de, ru, pt }))
-  const calls = new Map<SessionId, VoiceCall>()
+  const calls = new Map<SessionId, VoiceCallHandle>()
   const volume = createVoiceVolume()
+  const callMode = createVoiceMode()
   const settings = new VoiceSettingsController({
     remote: ctx.remote.voiceSpeech,
     credentials: {
@@ -62,7 +66,8 @@ function registerUi(ctx: Context): void {
     },
   })
   const settingsActions: VoiceSettingsInjected = {
-    hooks: { voiceSettings: settings.state }, open: (example) => { settings.open(example) }, close: () => { settings.close() },
+    hooks: { voiceSettings: settings.state, callMode }, open: (example) => { settings.open(example) }, leave: () => { settings.close() },
+    setMode: (mode) => { callMode.set({ mode }) },
     edit: (key, value) => { settings.edit(key, value) }, credential: (key, value) => { settings.editCredential(key, value) }, example: (text) => { settings.example(text) },
     play: () => { settings.play() }, stop: () => settings.stop(), defaults: () => { settings.defaults() }, apply: () => settings.apply(),
   }
@@ -73,31 +78,144 @@ function registerUi(ctx: Context): void {
   ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section', id: 'voice-conversation', order: 16, label: () => settingsT('title'), locale: SETTINGS_NS, inject: () => settingsActions,
   }, VoiceSettingsPage))
+  const t = ctx.locale.bind(NS)
   const state = createSnapshotStore<ReadonlyMap<SessionId, CallState>>(new Map())
+  const previews = createSnapshotStore<ReadonlyMap<SessionId, MediaStream>>(new Map())
+  // Sessions whose full call sheet is open; the composer bar toggles this one id at a time.
+  const expanded = createSnapshotStore<ReadonlySet<SessionId>>(new Set())
+  const voiceMenu = createSnapshotStore<VoiceMenuState>({ status: 'idle' })
+  let voiceMenuRequest: AbortController | undefined
   const closing = new Set<Promise<void>>()
   let disposed = false
-  const publish = (id: SessionId, next: CallState): void => { state.set(new Map(state.getSnapshot()).set(id, next)) }
+  const setExpanded = (id: SessionId, value: boolean): void => {
+    const current = expanded.getSnapshot()
+    if (current.has(id) === value) return
+    const next = new Set(current)
+    if (value) next.add(id)
+    else next.delete(id)
+    expanded.set(next)
+  }
+  const expand = (id: SessionId): void => { setExpanded(id, true) }
+  const collapse = (id: SessionId): void => { setExpanded(id, false) }
+  const publish = (id: SessionId, next: CallState): void => {
+    state.set(new Map(state.getSnapshot()).set(id, next))
+    if (next.phase === 'idle' || next.phase === 'error') collapse(id)
+  }
+  const publishPreview = (id: SessionId, stream: MediaStream | undefined): void => {
+    const next = new Map(previews.getSnapshot())
+    if (stream === undefined) next.delete(id)
+    else next.set(id, stream)
+    previews.set(next)
+  }
   const end = (id: SessionId): void => {
+    collapse(id)
     const call = calls.get(id)
     if (!call) return
-    const task = call.dispose().catch(() => { publish(id, { phase: 'error', failure: 'microphone' }) })
+    const task = call.hangup().catch(() => { publish(id, { phase: 'error', failure: 'microphone' }) })
     closing.add(task)
     void task.finally(() => { closing.delete(task) })
   }
+  const loadVoiceMenu = (): void => {
+    if (voiceMenu.getSnapshot().status === 'loading') return
+    voiceMenuRequest?.abort()
+    const abort = new AbortController()
+    voiceMenuRequest = abort
+    voiceMenu.update(menu => ({ ...menu, status: menu.status === 'ready' ? 'ready' : 'loading' }))
+    void (async () => {
+      try {
+        const result = await ctx.remote.voiceSpeech.catalog(abort.signal)
+        if (abort.signal.aborted) return
+        if (!result.ok) { voiceMenu.update(menu => ({ ...menu, status: 'error' })); return }
+        const catalog = result.value
+        const namespace = catalog.settingsNamespace
+        let writable = false
+        if (namespace !== undefined) {
+          try {
+            await ctx.configForms.describe().ensure()
+            const snapshot = ctx.configForms.get<VoiceSettingsValues>(namespace).getSnapshot()
+            writable = snapshot.status === 'ready' && snapshot.writable
+          } catch (_formFailure) { writable = false }
+        }
+        if (abort.signal.aborted) return
+        voiceMenu.set({ status: 'ready', voice: catalog.voice, voices: catalog.voices,
+          ...(namespace === undefined ? {} : { namespace }), writable })
+      } catch (_error) {
+        if (!abort.signal.aborted) voiceMenu.update(menu => ({ ...menu, status: 'error' }))
+      }
+    })()
+  }
+  const mutateVoice = async (fields: ReadonlyArray<{ field: 'speaker' | 'speed'; value: string | number }>): Promise<void> => {
+    const menu = voiceMenu.getSnapshot()
+    if (menu.namespace === undefined) return
+    try {
+      await ctx.configForms.describe().ensure()
+      const form = ctx.configForms.get<VoiceSettingsValues>(menu.namespace)
+      const snapshot = form.getSnapshot()
+      if (snapshot.status !== 'ready' || !snapshot.writable) return
+      const accepted = await form.mutate(fields.map(item => ({ op: 'set' as const, path: [item.field], value: item.value })), snapshot.revision)
+      if (!accepted) return
+      voiceMenu.update(current => {
+        if (current.voice === undefined) return current
+        let voice = current.voice
+        for (const item of fields) {
+          voice = item.field === 'speaker' ? { ...voice, speaker: String(item.value) } : { ...voice, speed: Number(item.value) }
+        }
+        return { ...current, voice }
+      })
+    } catch (_error) { /* the deck keeps the last accepted selection */ }
+  }
+  const selectVoice = (speaker: string): void => {
+    if (voiceMenu.getSnapshot().voice?.speaker === speaker) return
+    void mutateVoice([{ field: 'speaker', value: speaker }])
+  }
+  const selectSpeed = (speed: number): void => {
+    if (voiceMenu.getSnapshot().voice?.speed === speed) return
+    void mutateVoice([{ field: 'speed', value: speed }])
+  }
   const actions: VoiceConversationInjected = {
-    hooks: { voiceCalls: state },
+    hooks: { voiceCalls: state, callMode, cameraPreviews: previews },
     hangup: end,
+    setCamera: (id, enabled) => { void calls.get(id)?.setCameraEnabled(enabled) },
+    setMuted: (id, muted) => { calls.get(id)?.setMuted(muted) },
+    setSpeakerMuted: (id, muted) => { calls.get(id)?.setSpeakerMuted(muted) },
+    expand,
     start: (id) => {
       if (disposed || calls.has(id)) return
       const reference = ctx.sessions.retain(id, { source: 'voiceConversation' })
       const audio = new BrowserCallAudio(() => volume.getSnapshot().volume, level => publishVoiceLevel(id, level))
-      const call = new VoiceCall(reference.binding, ctx.remote.voiceSpeech, ctx.remote.personalAgent, audio, (next) => { publish(id, next) }, () => {
+      const release = (): void => {
         if (calls.get(id) === call) calls.delete(id)
+        collapse(id)
+        publishPreview(id, undefined)
         reference.release()
-      }, reference.ready, initial => settings.detection(initial))
+      }
+      const mode = callMode.getSnapshot().mode
+      const call: VoiceCallHandle = new RealtimeVoiceCall(reference.binding, ctx.remote.voiceSpeech, ctx.remote.personalAgent,
+        audio, (next) => { publish(id, next) }, release, reference.ready, mode,
+        stream => { publishPreview(id, stream) },
+        (transcript, seconds) => t('receiptPrompt', { seconds, transcript }))
       calls.set(id, call)
+      expand(id)
       void call.setBackgrounded(document.hidden)
       void call.start()
+    },
+  }
+  const overlayActions: VoiceCallOverlayInjected = {
+    hooks: { voiceCalls: state, callMode, cameraPreviews: previews, expandedCalls: expanded, voiceMenu },
+    hangup: end,
+    minimize: collapse,
+    setCamera: (id, enabled) => { void calls.get(id)?.setCameraEnabled(enabled) },
+    setMuted: (id, muted) => { calls.get(id)?.setMuted(muted) },
+    setSpeakerMuted: (id, muted) => { calls.get(id)?.setSpeakerMuted(muted) },
+    loadVoiceMenu,
+    selectVoice,
+    selectSpeed,
+    previewVoice: (speaker, speed) => settings.previewSample(settingsT('exampleDefault'), { speaker, speed }),
+    stopPreview: () => settings.stop(),
+    labels: {
+      voiceName: (speaker) => { const key = VOICE_KEYS[speaker]; return key === undefined ? speaker : settingsT(key) },
+      voiceDescription: (speaker) => { const key = VOICE_KEYS[speaker]; return key === undefined ? settingsT('customDescription') : settingsT(`${key}Description`) },
+      previewText: settingsT('exampleDefault'),
     },
   }
   const synchronizeVisibility = (): void => {
@@ -114,6 +232,9 @@ function registerUi(ctx: Context): void {
   ctx.slots.inject('conversation.input.activity', () => ctx.slots.register({
     name: 'conversation.input.activity', locale: NS, inject: () => actions,
   }, VoiceConversation))
+  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay', id: 'voice-conversation.call', locale: NS, inject: () => overlayActions,
+  }, VoiceCallOverlay))
 }
 
 /**

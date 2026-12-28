@@ -5,18 +5,18 @@ import type {
   TypertRemoteInfo,
   TypertRemoteMethod,
 } from '@deepseek-ai/dsh-typert-protocol'
-import type { VoiceAudioChunk, VoiceSpeechCatalog, VoiceSynthesisRequest, VoiceTranscript, VoiceTranscriptionRequest } from '@deepseek-ai/dsh-voice-speech-doubao/types'
+import type { RealtimeCallRequest, RealtimeEvent, RealtimeUplink, RealtimeWaitSpeechRequest, VoiceAudioChunk, VoiceSpeechCatalog } from '@deepseek-ai/dsh-voice-speech-doubao/types'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface TypertRemoteNamespace$766f696365537065656368 {
     catalog: (signal?: AbortSignal) => Promise<RemoteResult<VoiceSpeechCatalog>>
-    synthesize: (request: VoiceSynthesisRequest, signal?: AbortSignal) => RemoteStreamHandle<VoiceAudioChunk, never>
-    transcribe: (request: VoiceTranscriptionRequest, signal?: AbortSignal) => Promise<RemoteResult<VoiceTranscript>>
+    realtime: (request: RealtimeCallRequest, signal?: AbortSignal) => RemoteStreamHandle<RealtimeEvent, RealtimeUplink>
+    waitSpeech: (request: RealtimeWaitSpeechRequest, signal?: AbortSignal) => Promise<RemoteResult<VoiceAudioChunk>>
   }
   interface TypertRemoteMap {
     'voiceSpeech/catalog': (signal?: AbortSignal) => Promise<RemoteResult<VoiceSpeechCatalog>>
-    'voiceSpeech/synthesize': (request: VoiceSynthesisRequest, signal?: AbortSignal) => RemoteStreamHandle<VoiceAudioChunk, never>
-    'voiceSpeech/transcribe': (request: VoiceTranscriptionRequest, signal?: AbortSignal) => Promise<RemoteResult<VoiceTranscript>>
+    'voiceSpeech/realtime': (request: RealtimeCallRequest, signal?: AbortSignal) => RemoteStreamHandle<RealtimeEvent, RealtimeUplink>
+    'voiceSpeech/waitSpeech': (request: RealtimeWaitSpeechRequest, signal?: AbortSignal) => Promise<RemoteResult<VoiceAudioChunk>>
   }
   interface TypertRemoteNamespaceMap {
     'voiceSpeech': TypertRemoteNamespace$766f696365537065656368
@@ -25,8 +25,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
 
 export declare const TYPERT_REMOTE: TypertRemoteInfo<{
   readonly 'voiceSpeech/catalog': TypertRemoteMethod<{  }, VoiceSpeechCatalog>
-  readonly 'voiceSpeech/synthesize': TypertRemoteMethod<{ readonly 'request': VoiceSynthesisRequest }, VoiceAudioChunk, 'stream'>
-  readonly 'voiceSpeech/transcribe': TypertRemoteMethod<{ readonly 'request': VoiceTranscriptionRequest }, VoiceTranscript>
+  readonly 'voiceSpeech/realtime': TypertRemoteMethod<{ readonly 'request': RealtimeCallRequest }, RealtimeEvent, 'stream', RealtimeUplink>
+  readonly 'voiceSpeech/waitSpeech': TypertRemoteMethod<{ readonly 'request': RealtimeWaitSpeechRequest }, VoiceAudioChunk>
 }>
 export default TYPERT_REMOTE
 //# sourceMappingURL=typert.remote-client.d.ts.map

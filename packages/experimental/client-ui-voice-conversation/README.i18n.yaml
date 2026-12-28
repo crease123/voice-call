@@ -3,44 +3,56 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/experimental/client-ui-voice-conversation/README.md
 /:
-  en: ef1c5e27a8557d76
-  zh: bec4780716a79a2a
+  en: 5ed61c20cd892480
+  zh: 2b6d44e0e5896547
 /deepseek-ai-dsh-client-ui-voice-conversation:
   en: db71cae60982bacf
   zh: a121a3b28a1970f8
 /deepseek-ai-dsh-client-ui-voice-conversation/summary:
-  en: 4edc434a321fa64b
-  zh: 78c5118b58ff3ef4
+  en: 911330aaff66e8b0
+  zh: b05b6452aef6318d
 /deepseek-ai-dsh-client-ui-voice-conversation/table-of-contents:
   en: d152484eb41ac6b4
-  zh: 364c80ee00a374ff
+  zh: 4fc86977eb87a01a
 /deepseek-ai-dsh-client-ui-voice-conversation/use-this-package:
-  en: 585290358f86662c
-  zh: ba711d358df338a4
+  en: 1c720b5650105a07
+  zh: f673d9e8bfe4e880
+/deepseek-ai-dsh-client-ui-voice-conversation/use-this-package/realtime-call:
+  en: c68cbbacc0c572c2
+  zh: 86d9d58ead91fea2
+/deepseek-ai-dsh-client-ui-voice-conversation/use-this-package/video-call-mode:
+  en: c739f51d88b1f0c2
+  zh: 14ad4676ab0fd7ee
+/deepseek-ai-dsh-client-ui-voice-conversation/use-this-package/visibility-and-teardown:
+  en: b8decf1933f13c52
+  zh: d374d369cb2649c0
 /deepseek-ai-dsh-client-ui-voice-conversation/understand-the-implementation:
-  en: 4fd147546cf41930
-  zh: 77d71bcb2626c51b
+  en: e8f842aa4b55e79c
+  zh: 621a0bfe24cd0679
 /deepseek-ai-dsh-client-ui-voice-conversation/further-exploration:
-  en: 5330afffeb3d3ecb
-  zh: 92ede2c3c39c069b
+  en: 42e22c904ea10a88
+  zh: 463bc1eea8e3ca6e
 /deepseek-ai-dsh-client-ui-voice-conversation/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
-/deepseek-ai-dsh-client-ui-voice-conversation/model-experience/recognized-user-messages:
-  en: bae2d21cb87b5314
-  zh: 4a615c9b939f949f
-/deepseek-ai-dsh-client-ui-voice-conversation/model-experience/recognized-user-messages/what-the-model-sees:
-  en: ff9e47c25a685c26
-  zh: 8575ba4e9a89ae5e
-/deepseek-ai-dsh-client-ui-voice-conversation/model-experience/recognized-user-messages/token-effect:
-  en: c0fb809c83bc1c24
-  zh: 1c59ba314e6231d2
-/deepseek-ai-dsh-client-ui-voice-conversation/model-experience/recognized-user-messages/kv-cache-effect:
-  en: 0307817db653687a
-  zh: 6f8eecb753de0985
+/deepseek-ai-dsh-client-ui-voice-conversation/model-experience/delegated-work:
+  en: b252ca511a13f0af
+  zh: fe961541cc037cd6
+/deepseek-ai-dsh-client-ui-voice-conversation/model-experience/delegated-work/what-the-model-sees:
+  en: 445add30031e6cc1
+  zh: 2af98bc80e1497d9
+/deepseek-ai-dsh-client-ui-voice-conversation/model-experience/delegated-work/token-effect:
+  en: e4e0bde00ca3ff27
+  zh: 2e9273a92a28e089
+/deepseek-ai-dsh-client-ui-voice-conversation/model-experience/delegated-work/kv-cache-effect:
+  en: 8eff87023f302d1d
+  zh: f26c492d22d0c531
+/deepseek-ai-dsh-client-ui-voice-conversation/model-experience/call-receipt:
+  en: 8004682ecfc4cb9f
+  zh: 0e2dd2fdc2c97600
 /deepseek-ai-dsh-client-ui-voice-conversation/known-limitations-and-deferred-work:
-  en: 3ca9a518598ef20c
-  zh: d172340a9f480043
+  en: 837e5ddb1ecaf014
+  zh: 19d30b80c420c5dd
 /deepseek-ai-dsh-client-ui-voice-conversation/known-limitations-and-deferred-work/dev-note:
-  en: e67f633dc6fe7773
-  zh: 3bb0c20c93f16f98
+  en: 0e1fb295ce3be524
+  zh: e95bdfdc41d43ce6

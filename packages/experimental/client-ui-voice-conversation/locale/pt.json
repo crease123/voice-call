@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Controles de conversa por voz",
-    "description": "Chamadas de voz contínuas com configurações de voz, testes sem salvar e detecção de fala ajustável."
+    "title": "Controles de chamada",
+    "description": "Chamadas de voz e vídeo em tempo real com legendas, delegação ao Agent e resumo da chamada."
   }
 }

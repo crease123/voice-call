@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-voice-speech-doubao",
-  "description": "Doubao transcription and streaming synthesis for optional voice conversations",
+  "description": "Doubao realtime voice sessions, credentials, and hold-phrase synthesis for voice calls",
   "version": "0.3.3",
   "publishConfig": {
     "access": "public"
@@ -37,31 +37,32 @@
     "lib/typert.host.js",
     "lib/typert.host.d.ts",
     "lib/typert.remote-client.js",
-    "lib/typert.remote-client.d.ts"
+    "lib/typert.remote-client.d.ts",
+    "lib/typert.host.d.ts.map",
+    "lib/typert.remote-client.d.ts.map"
   ],
   "license": "MIT",
   "dependencies": {
-    "@deepseek-ai/schemastery": "^3.19.0",
-    "eventsource-parser": "^3.1.0",
+    "@deepseek-ai/schemastery": "3.21.0",
     "ws": "^8.21.3",
     "zod": "4.4.3"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.1.0",
-    "@deepseek-ai/dsh-credentials": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-settings": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-typert-protocol": "^0.2.2-rc.1"
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-credentials": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-settings": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-typert-protocol": "^0.4.0-rc.1"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.1.0",
-    "@deepseek-ai/dsh-app-boot": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-config-editor": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-credentials": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-credentials-local": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-settings": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-typert-protocol": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-typert-registry": "^0.2.2-rc.1",
-    "@deepseek-ai/cordis-plugin-loader": "^1.1.0",
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-app-boot": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-config-editor": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-credentials": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-credentials-local": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-settings": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-typert-protocol": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-typert-registry": "^0.4.0-rc.1",
+    "@deepseek-ai/cordis-plugin-loader": "1.3.0",
     "@types/ws": "^8.18.1"
   },
   "scripts": {

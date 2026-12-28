@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-personal-agent",
   "version": "0.3.3",
-  "description": "Personal Agent preset, editable guidance, and Session-bound voice context",
+  "description": "Session-bound voice call state, call instructions, and background-task guidance",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -34,34 +34,38 @@
     "lib/typert.host.d.ts",
     "lib/typert.remote-client.js",
     "lib/typert.remote-client.d.ts",
-    "locale/*.json"
+    "locale/*.json",
+    "lib/typert.host.d.ts.map",
+    "lib/typert.remote-client.d.ts.map"
   ],
   "dependencies": {
-    "@deepseek-ai/cordis-plugin-include": "^1.1.0",
-    "@deepseek-ai/schemastery": "^3.19.0",
+    "@deepseek-ai/cordis-plugin-include": "1.3.0",
+    "@deepseek-ai/schemastery": "3.21.0",
     "js-yaml": "^4.1.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.1.0",
-    "@deepseek-ai/dsh-agent-preset-registry": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-persona": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-session": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-settings": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-system-prompt": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-typert-protocol": "^0.2.2-rc.1"
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-agent-preset-registry": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-persona": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-session": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-settings": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-system-prompt": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-typert-protocol": "^0.4.0-rc.1"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.1.0",
-    "@deepseek-ai/cordis-plugin-group": "^1.1.0",
-    "@deepseek-ai/cordis-plugin-loader": "^1.1.0",
-    "@deepseek-ai/dsh-agent": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-agent-loop": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-llm": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-session-projection": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-tool-executor-native": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-tools": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-typert-registry": "^0.2.2-rc.1",
-    "@types/js-yaml": "^4.0.9"
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/cordis-plugin-group": "1.3.0",
+    "@deepseek-ai/cordis-plugin-loader": "1.3.0",
+    "@deepseek-ai/dsh-agent": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-agent-loop": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-llm": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-session-projection": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-subagent": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-tools": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-typert-registry": "^0.4.0-rc.1",
+    "@types/js-yaml": "^4.0.9",
+    "@deepseek-ai/dsh-tool-registry-native": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-agent-loop-testkit": "^0.4.0-rc.1"
   },
   "scripts": {
     "bundle": "tsdown"

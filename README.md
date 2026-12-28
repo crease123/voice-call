@@ -1,8 +1,8 @@
 # Voice call · 语音通话
 
-**Speak in your current DSH conversation. Hear your Agent reply.**
+**Talk to your current DSH conversation in real time.**
 
-Start the microphone, speak, and pause: the plugin transcribes and sends your message, then reads the response aloud. Keep using Standard mode and your conversation’s existing model, tools, and permissions. No separate Agent preset is needed.
+Open a call and just speak: a full-duplex Doubao Seeduplex session listens while it answers, so you can interrupt naturally and hear replies as they are spoken. Work that needs the computer is delegated to the same conversation’s Agent, approvals still appear in the app, and hanging up leaves a short call receipt in the text history. Text and voice share one conversation; no separate Agent preset is needed.
 
 [中文指南](README.zh.md) · [npm](https://www.npmjs.com/package/voice-call) · [GitHub](https://github.com/crease123/voice-call) · [Releases](https://github.com/crease123/voice-call/releases)
 
@@ -10,32 +10,35 @@ Start the microphone, speak, and pause: the plugin transcribes and sends your me
 
 **[▶ Watch the author’s Voice call tutorial on Bilibili / 观看作者的语音通话使用教学](https://www.bilibili.com/video/BV1t9sJ6NErV/)**
 
-New to the plugin? Start with this Chinese video tutorial, then follow the setup instructions below. The screenshot shows where to find the phone button to enter call mode.
+The recording predates the realtime-only call, so the on-screen call view differs; installation and settings placement still apply.
 
 ![Voice call in a Standard conversation; the red arrow marks the phone button beside the composer](docs/images/voice-call-overview.png)
 
-*Actual usage screenshot. The red arrow and outline mark the phone button. The model shown is an example; screenshots use the Chinese interface.*
+*The phone button beside the composer starts a call. The model shown is an example; screenshots use the Chinese interface.*
 
 ![Connected voice call with five voice bars, listening status, and a hangup control](docs/images/voice-call-active.png)
 
-*Actual connected call view. The text editor is hidden and the bars respond to microphone volume. Workspace and branch names above the call panel have been cropped out.*
+*Earlier call view: the text editor gives way to the call panel. The current panel also shows live captions, a call timer, and mute controls.*
 
 ## What you can do
 
 | Feature | Experience |
 | --- | --- |
-| Continuous conversation | Pause after speaking to transcribe and send automatically; hear replies streamed sentence by sentence |
-| Interrupt by speaking | Speak over playback to interrupt and ask your next question |
-| Mix speech providers | Choose DeepSeek or Doubao independently for recognition (ASR) and synthesis (TTS) |
-| Minimal call view | The text editor gives way to five voice bars, status, and a hangup control; microphone volume drives the bars |
-| Tune voice and capture | Choose a voice, adjust playback volume, preview speech, and tune interruption sensitivity and minimum speech duration |
-| Call-only instructions | Automatically add concise, conversational response guidance during calls and withdraw it afterward; edit the rules in settings |
+| Real-time conversation | A full-duplex provider session, so you can speak and hear a reply at the same time; pauses are detected server-side instead of by “record then submit” |
+| Interrupt by speaking | Start talking and playback stops; the provider keeps listening for the new request |
+| Live captions | Your recognized words and the assistant’s reply appear in the call panel, with a running call timer |
+| Work stays in the conversation | Anything needing files, commands, code, or session context is delegated to this conversation’s Agent through `delegate_to_agent`; approvals and details stay in text |
+| Call receipt | Hanging up saves a short, bounded voice transcript so the conversation records what was actually settled |
+| Call sheet | A centered call panel with a sound-blob avatar, activity dots, live captions, a timer, microphone and playback mute, camera toggle, and one red hangup; gear reveals a voice deck with speed and voice cards, each voice previewable |
+| Video call (experimental) | A video mode streams 720p camera frames at up to 2 FPS so the model can see and discuss the scene, with a local preview and camera toggle |
+| Voice deck | Pick one of the Doubao voices from cards with one-tap preview, drag the speed slider, and change voice or rate for the next call without leaving the call sheet |
+| Call-only instructions | Automatically add concise, conversational guidance during a call and withdraw it afterward; edit the rules in **Voice call instructions** |
 
 ## Get started in three steps
 
 ### 1. Install
 
-Requires **DSH 0.2.2-rc.1 or later in the 0.2.x line**, a microphone, and working audio output.
+Requires **DSH 0.4.0-rc.1 or later in the 0.4.x line**, a microphone, and working audio output.
 
 In DSH, open **Plugins → Add plugin** and add this npm package:
 
@@ -58,22 +61,13 @@ Replace `<your-profile>` with your actual profile name. Desktop users should ins
 
 </details>
 
-> This guide describes v0.3.6 and later, where voice calls work within your existing conversation without a separate Agent preset. Upgrade older installations to use the behavior shown here.
+### 2. Configure Doubao realtime credentials
 
-### 2. Configure your speech services
+Open **Settings → Voice call**. Enter a Doubao **API key**, or the legacy **App ID + Access token**, then **Apply**. The API key takes priority; an unconfigured API key does not prevent legacy authentication when both legacy fields are set.
 
-Open **Settings → Voice call**. Select recognition and synthesis services independently. Recognition turns your speech into text; synthesis turns the Agent’s reply into audio. These choices do not replace your conversation’s chat model.
+Credentials stay in your DSH Host credential store, and saved secrets are never displayed again. Enable the realtime dialogue service (Seeduplex) in the Doubao speech console; the plugin supplies no shared key or free quota, and your provider account covers usage.
 
-| Provider | What you need | Configuration |
-| --- | --- | --- |
-| DeepSeek (default) | Your own DeepSeek API key and access/quota for the services | Reuses DSH’s saved `DEEPSEEK_API_KEY`; no duplicate entry in this plugin |
-| Doubao / Volcengine | Your own speech credentials and enabled ASR/TTS resources | Under “Doubao API configuration,” enter an **API key**, or a legacy **App ID + Access token**, then Apply |
-
-Either Doubao credential method works; **API key takes priority**. An unconfigured API key does not prevent legacy authentication when both App ID and Access token are configured.
-
-Saved secrets are not displayed again; blank fields preserve existing values. Credentials stay in your DSH Host credential store. The plugin supplies no shared key, author account, or free quota. Your provider account covers speech-service usage charges.
-
-Apply your selections before previewing speech. After switching providers, hang up and start a new call. DeepSeek offers Stella and Tide voices; rate, pitch, and delivery controls apply to Doubao only.
+This release uses Doubao for the whole call. It no longer offers DeepSeek or Doubao ASR/TTS pipelines, so no DeepSeek speech key is needed.
 
 ### 3. Tap the phone and talk
 
@@ -83,20 +77,39 @@ Open an ordinary conversation and click the phone icon at the lower right of the
 
 *Click the phone button inside the red outline to start a call.*
 
-Pause after a sentence to transcribe and send it automatically. Hear the Agent’s response while retaining the conversation’s text transcript. Speak to interrupt playback when you need to change direction. Click **Hang up voice call** to return to text input; your unsent text draft is preserved.
+Speak naturally; the provider detects the end of your turn, and the assistant replies aloud while captions follow the conversation. Speak over a reply to interrupt it. Ask for something that takes a while, such as “check why these tests fail”: the voice model hands the task to the conversation’s Agent, says a short holding phrase, and reports the result once the Agent finishes. The full result stays in the text history.
+
+Click **Hang up voice call** to end the call. The call receipt is queued as an ordinary message so the Agent can record what was settled; your unsent text draft is preserved and background work keeps running.
 
 ## Make it work for you
 
-### Voice, volume, and capture
+### Call mode
 
-Use **Settings → Voice call** to adjust:
+**Settings → Voice call** switches between:
 
+- **Voice call (Doubao Seeduplex)** — the default, audio-only realtime call.
+- **Video call (Doubao SeedRealtime)** — the same conversation with camera frames; replies are still voice-only.
+
+The choice is stored in this client and applies to the next call.
+
+### Voice, rate, and volume
+
+- **Voice**: Xiaohe 2.0, Vivi 2.0, Yunzhou 2.0, Xiaotian 2.0, or a custom speaker configured on the Host.
+- **Speech rate**: −50 % to +100 %, sent to the provider with each new session.
 - **Playback volume**: affects speech in this client only, without changing system volume.
-- **Interruption sensitivity**: lower it if background noise interrupts; raise it if quiet speech is missed.
-- **Minimum speech duration**: increase it to filter brief noises. Too high a setting may miss very short utterances.
-- **Preview**: check the selected voice. Preview temporarily pauses capture and automatic readout in active calls, then resumes them afterward.
+- **Preview**: checks the draft voice. In an active call, microphone input and playback pause until preview ends.
 
-Headphones help prevent the microphone from picking up speaker playback.
+Headphones help, though provider echo cancellation usually handles speaker playback.
+
+### Video call mode (experimental)
+
+Choose **Video call (Doubao SeedRealtime)**, then press the camera button:
+
+- The camera streams JPEG frames at a 720p short edge and at most two frames per second. Frames above roughly 100 KB are re-encoded at lower quality.
+- The call shows a local preview. You can turn the camera off and on during the call; frame upload pauses while the page is hidden or a voice preview plays.
+- The model replies with **voice only**. It does not generate a video avatar.
+- Video sessions accept only a Doubao **API key** with SeedRealtime enabled; legacy App ID + Access Token cannot open this endpoint.
+- Frames are sent to Doubao as live data; the plugin stores no recording. Keep sensitive material out of view.
 
 ### Instructions that apply only during calls
 
@@ -104,7 +117,21 @@ Open **Settings → Voice call instructions**, edit the rules, and save. For exa
 
 > Answer the main question first, usually in 1–3 natural sentences. Leave code and long lists in text; speak only the key points.
 
-Saved rules apply to the next model request, without rewriting a response already in progress. They apply to any connected voice conversation and are withdrawn on hangup or disconnect. They do not replace the existing persona, tools, or permissions. The plugin no longer adds a separate Personal Agent / Voice call preset.
+Saved rules apply to the next model request, without rewriting a response already in progress. They apply to any connected voice conversation and are withdrawn on hangup or disconnect. They do not replace the existing persona, tools, or permissions.
+
+## How the call is wired
+
+The browser and the DSH Host split the call cleanly:
+
+| Layer | Responsibility |
+| --- | --- |
+| Client | Microphone capture and 20 ms PCM uplink, 24 kHz playback, captions, mute, camera frames, delegation and the call receipt |
+| Host | Doubao credentials, one provider WebSocket per call, event normalization, hold-phrase synthesis, and the call-context registration |
+| Provider | Turn detection, interruption, speech recognition and synthesis inside one full-duplex session |
+
+The voice model receives exactly one tool, `delegate_to_agent`. The Client submits the described task as an ordinary queued user message to the same Session, waits for that turn, and returns the Agent’s final text as the tool result. Speaking while the task runs releases the voice model immediately: the Agent turn keeps running, its details stay in the conversation, and the next question is answered right away.
+
+The conversation’s own model, tools, permissions, and approval prompts are untouched. The call adds no second Agent history; captions and audio are transient until the call receipt summarizes them.
 
 ## Troubleshooting
 
@@ -112,13 +139,13 @@ Saved rules apply to the next model request, without rewriting a response alread
 | --- | --- |
 | No microphone after installation | Confirm the plugin is enabled and DSH is compatible; reopen the app |
 | Microphone unavailable | Check system/browser permissions and input device; the Web client needs AudioWorklet and a secure browser context |
-| Recognition works, but there is no sound | Check TTS credentials, playback volume, and output device; try Preview |
-| Playback works, but recognition fails | Check ASR credentials, enabled resources, and connectivity; ASR and TTS may use different providers |
-| Noise interrupts too often | Use headphones, lower sensitivity, or increase minimum speech duration |
+| The call connects but stays silent | Check the Doubao realtime service is enabled for your account, credentials are applied, and playback is not muted |
+| No answer audio | Check the output device and playback volume; try Preview in settings |
+| The assistant talks over you | Check for background noise; interruption is decided by the provider, and headphones help |
+| Video call shows no picture | Check camera permission in the browser and OS; if the desktop app is not authorized, use the Web UI or grant it in system settings |
+| The call receipt is missing | A receipt is only queued when the call captured speech; check the conversation for the warning beside the call button |
 | Replies remain long | Save your call instructions and confirm the request began after connecting; instructions do not retroactively change an existing generation |
-| Work continues after hanging up | Hangup ends the speech connection. Use the conversation’s Stop action to stop Agent work |
-
-Recognition and synthesis depend on network and provider latency. DeepSeek recognition uploads a completed audio segment after each utterance; continuous conversation does not imply word-by-word live transcription.
+| Work continues after hanging up | Hangup ends the speech session, not Agent work. Use the conversation’s Stop action to stop it |
 
 ## Development and architecture
 
@@ -126,9 +153,9 @@ Users only need to install `voice-call`. The main release embeds its three runti
 
 | Internal component | Responsibility |
 | --- | --- |
-| `voice-speech-doubao` | DeepSeek / Doubao recognition, synthesis, credentials, and speech settings |
-| `personal-agent` (legacy internal name) | Session-bound call state and instruction injection; no preset registration, and legacy base-persona settings are ignored |
-| `client-ui-voice-conversation` | Recording, utterance detection, playback, interruption, and call UI |
+| `voice-speech-doubao` | Realtime session transport, credentials, voice catalog, and hold-phrase synthesis |
+| `personal-agent` (legacy internal name) | Session-bound call state and instruction injection |
+| `client-ui-voice-conversation` | Capture, playback, captions, delegation, camera, settings, and call UI |
 | `voice-conversation-bundle` | Composes the runtime components into one installable plugin |
 
 Source builds require a matching Harness checkout. First run `pnpm run build:artifacts` there, then run in this repository:
@@ -140,16 +167,12 @@ DSH_HARNESS_ROOT=/absolute/path/to/deepseek-harness pnpm run build
 
 For local watching, use `pnpm run dev:watch` with the same `DSH_HARNESS_ROOT`. Configure source entries in the profile’s own `cordis.patch.yml` so plugin settings can be persisted. Remote generation temporarily changes Harness build configuration; do not run it alongside other edits to that configuration.
 
-Read more: [Speech subsystem](docs/voice-conversation.md) · [Call context](packages/experimental/personal-agent/README.md) · [Bundle](packages/experimental/voice-conversation-bundle/README.md).
+Read more: [Realtime call design](docs/voice-conversation.md) · [Call context](packages/experimental/personal-agent/README.md) · [Bundle](packages/experimental/voice-conversation-bundle/README.md).
 
 MIT License. Never commit API keys or tokens, or include them in issues or screenshots.
 
-Version 0.3.4 preserves speech playback ownership when runtime context is injected, fixing silent first replies after starting a call.
+Version 0.8.0 redesigns the call view into a centered call sheet with activity dots, live captions, a voice deck with previews and speed control, and one red hangup.
 
-Continued speech while recognition is pending is retained and merged in order before submission; speaking during an Agent reply still interrupts playback.
+Version 0.7.0 adapts the plugin to DSH 0.4.0-rc.1 (including the 0.3.0 client runtime and Agent tool registry changes).
 
-The call entry uses a phone handset, with the same handset rotated for hangup. Older screenshots above still show the previous microphone entry.
-
-First-reply speech ownership also survives skill catalog, time context and workspace instruction messages from the installed desktop app.
-
-In Settings → Voice call instructions, choose **Restore defaults** to stage the built-in call instructions, then **Save** to apply them. Choose **Cancel** to keep the saved instructions instead.
+Version 0.6.0 replaces the recorded-utterance pipeline with a realtime-only call: live captions, microphone and playback mute, Agent delegation, and a call receipt written back into the conversation.

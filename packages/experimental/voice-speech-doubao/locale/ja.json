@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Speech services",
-    "description": "設定可能な豆包の音声で、発話認識と応答の読み上げを行います。"
+    "title": "音声サービス",
+    "description": "音声通話向けの Doubao リアルタイムセッション、認証情報、つなぎ音声の合成。"
   }
 }

@@ -1,6 +1,6 @@
 /** Editable personal instructions and a read-only preview of the saved rule layers. */
 import { useEffect } from 'react'
-import type { HostObservable, InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button, IconLoadingOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PersonalSettingsController, PersonalSettingsState } from './personal-settings-controller.ts'
 import { PERSONAL_NS } from './personal-locales.ts'
@@ -10,23 +10,27 @@ import css from './PersonalAgentSettings.module.css'
 export interface PersonalAgentSettingsInjected {
   hooks: { personalSettings: HostObservable<PersonalSettingsState> }
   open: () => void
-  close: () => void
+  /**
+   * Close this page's draft owner when the section unmounts. Distinct from the
+   * shell-supplied `close` owner prop, which closes the whole settings panel.
+   */
+  leave: () => void
   edit: PersonalSettingsController['edit']
   defaults: () => void
   cancel: () => void
   apply: () => Promise<void>
 }
 /** Localized page props from its settings contribution. */
-export type PersonalAgentSettingsProps = PropsLocale<typeof PERSONAL_NS> & InjectFace<PersonalAgentSettingsInjected>
+export type PersonalAgentSettingsProps = PropsRuntime<'settings.section'> & PropsLocale<typeof PERSONAL_NS> & InjectFace<PersonalAgentSettingsInjected>
 
 /**
  * Render the two prompt layers without applying unsaved drafts to the Agent.
  * @param props - bound editor state, commands and locale.
  * @returns one personal Agent settings page.
  */
-export function PersonalAgentSettings({ open, close, edit, defaults, cancel, apply, usePersonalSettings, t }: PersonalAgentSettingsProps) {
+export function PersonalAgentSettings({ open, leave, edit, defaults, cancel, apply, usePersonalSettings, t }: PersonalAgentSettingsProps) {
   const state = usePersonalSettings(value => value)
-  useEffect(() => { open(); return close }, [open, close])
+  useEffect(() => { open(); return leave }, [open, leave])
   const disabled = state.busy || !state.writable
   return <section className={css.section} data-personal-agent-settings>
     <header className={css.header}><h2 className={css.title}>{t('title')}</h2><p className={css.hint}>{t('description')}</p></header>

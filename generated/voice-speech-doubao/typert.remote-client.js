@@ -10,66 +10,133 @@ const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_catalog_result$schema = (
   'appId': z.string(),
   'accessToken': z.string(),
 }).optional().describe('Reference names only; secret values never leave the Host.'),
-  'asrProvider': z.union([z.literal("deepseek"), z.literal("doubao")]).optional(),
-  'ttsProvider': z.union([z.literal("deepseek"), z.literal("doubao")]).optional(),
-  'deepseekSpeaker': z.union([z.literal("stella"), z.literal("tide")]).optional(),
   'voice': z.object({
   'speaker': z.string().describe('Doubao speaker identifier.'),
-  'speechRate': z.number().describe('Integer provider rate from -50 through 100; zero keeps the original rate.'),
-  'pitch': z.number().describe('Integer provider pitch adjustment from -12 through 12.'),
-  'style': z.union([z.literal("natural"), z.literal("gentle"), z.literal("lively")]).describe('Instruction preset; natural sends no style instruction.'),
+  'speed': z.number().describe('Integer provider rate from -50 through 100; zero keeps the original rate.'),
 }).describe('Current saved selection; a request preview never changes it.'),
   'voices': z.array(z.object({
   'speaker': z.string().describe('Doubao speaker identifier.'),
   'name': z.string().describe('Official speaker name; a custom speaker uses its configured identifier.'),
-  'styles': z.array(z.union([z.literal("natural"), z.literal("gentle"), z.literal("lively")])).describe('Styles verified for this speaker; unknown custom speakers allow natural only.'),
 })).describe('Compatible speaker presets, including the configured custom speaker when needed.'),
   'settingsNamespace': z.string().optional().describe('Loader entry id used by ConfigForm; absent outside a profile composition.'),
-  'sampleRate': z.number().describe('Mono PCM16 synthesis sample rate in Hz.'),
-  'silenceMs': z.number().describe('Silence duration ending one recorded utterance.'),
-  'maxUtteranceMs': z.number().describe('Maximum duration of one utterance.'),
-  'threshold': z.number().describe('Minimum microphone RMS treated as speech.'),
-  'minSpeechMs': z.number().describe('Minimum sustained microphone speech before interrupting playback.'),
-  'maxTextLength': z.number().describe('Maximum Unicode code points accepted by one synthesis request.'),
+  'maxTextLength': z.number().describe('Maximum Unicode code points accepted by one hold phrase or preview.'),
 }))
-let _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_synthesize_parameter_0$schema$value
-const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_synthesize_parameter_0$schema = () => (_deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_synthesize_parameter_0$schema$value ??= z.object({
-  'deepseekSpeaker': z.union([z.literal("stella"), z.literal("tide")]).optional(),
-  'text': z.string().describe('Plain text to speak.'),
-  'voice': z.object({
-  'speaker': z.string().describe('Doubao speaker identifier.'),
-  'speechRate': z.number().describe('Integer provider rate from -50 through 100; zero keeps the original rate.'),
-  'pitch': z.number().describe('Integer provider pitch adjustment from -12 through 12.'),
-  'style': z.union([z.literal("natural"), z.literal("gentle"), z.literal("lively")]).describe('Instruction preset; natural sends no style instruction.'),
-}).optional().describe('Complete preview selection; omission captures the current saved Host defaults.'),
+let _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_parameter_0$schema$value
+const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_parameter_0$schema = () => (_deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_parameter_0$schema$value ??= z.object({
+  'instructions': z.string().describe('System message guiding chat and audio style.'),
+  'speaker': z.string().describe('Seeduplex voice identifier.'),
+  'speed': z.number().optional().describe('Provider speech rate in [-50, 100].'),
+  'loudness': z.number().optional().describe('Provider loudness in [-50, 100].'),
+  'tools': z.array(z.object({
+  'type': z.literal("function").describe('Provider tool kind; always a function.'),
+  'name': z.string().describe('Function name the model must call.'),
+  'description': z.string().describe('Natural-language description of when to call it.'),
+  'parameters': z.object({
+  'type': z.literal("object").describe('Always an object argument.'),
+  'properties': z.record(z.string(), z.object({
+  'type': z.string().describe('JSON Schema scalar type.'),
+  'description': z.string().optional().describe('Optional argument description shown to the model.'),
+})).readonly().describe('Named string arguments.'),
+  'required': z.array(z.string()).optional().describe('Required argument names.'),
+}).describe('JSON Schema describing the argument object.'),
+})).optional().describe('Function tools callable by the model.'),
+  'dialogId': z.string().optional().describe('Existing dialog id to continue; omitted starts a fresh context.'),
+  'video': z.boolean().optional().describe('Request the SeedRealtime 1.0 session that accepts camera frames.'),
 }))
-let _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_synthesize_result$schema$value
-const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_synthesize_result$schema = () => (_deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_synthesize_result$schema$value ??= z.object({
-  'sampleRate': z.number().optional().describe('Actual rate for this request, including after provider changes.'),
-  'audio': z.string().describe('Canonical base64 audio, using the catalog\'s sample rate.'),
+let _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_uplink$schema$value
+const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_uplink$schema = () => (_deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_uplink$schema$value ??= z.union([z.object({
+  'type': z.literal("audio"),
+  'audio': z.string(),
+}), z.object({
+  'type': z.literal("image"),
+  'image': z.string(),
+  'frameId': z.string().optional(),
+}), z.object({
+  'type': z.literal("toolResult"),
+  'callId': z.string(),
+  'output': z.string(),
+}), z.object({
+  'type': z.literal("cancel"),
+}), z.object({
+  'type': z.literal("mute"),
+}), z.object({
+  'type': z.literal("unmute"),
+}), z.object({
+  'type': z.literal("close"),
+})]))
+let _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_result$schema$value
+const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_result$schema = () => (_deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_result$schema$value ??= z.union([z.object({
+  'type': z.literal("session.created"),
+  'id': z.string().optional(),
+}), z.object({
+  'type': z.union([z.literal("session.updated"), z.literal("session.closed"), z.literal("input_audio_buffer.committed"), z.literal("response.canceled")]),
+}), z.object({
+  'type': z.literal("response.created"),
+}), z.object({
+  'type': z.literal("conversation.item.input_audio_transcription.started"),
+}), z.object({
+  'type': z.union([z.literal("conversation.item.input_audio_transcription.delta"), z.literal("conversation.item.input_audio_transcription.completed"), z.literal("conversation.item.input_audio_transcription.failed")]),
+  'text': z.string(),
+}), z.object({
+  'type': z.union([z.literal("response.output_text.delta"), z.literal("response.output_text.done")]),
+  'text': z.string(),
+}), z.object({
+  'type': z.union([z.literal("response.output_audio.started"), z.literal("response.output_audio.done")]),
+}), z.object({
+  'type': z.literal("response.output_audio.delta"),
+  'audio': z.string(),
+}), z.object({
+  'type': z.literal("response.function_call_arguments.done"),
+  'items': z.array(z.object({
+  'callId': z.string().describe('Provider call id; the result must reuse it.'),
+  'name': z.string().describe('Declared function name.'),
+  'arguments': z.string().describe('Raw JSON argument string.'),
+})),
+}), z.object({
+  'type': z.literal("response.done"),
+}), z.object({
+  'type': z.literal("error"),
+  'code': z.number().optional(),
+  'message': z.string(),
+})]))
+let _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_waitSpeech_parameter_0$schema$value
+const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_waitSpeech_parameter_0$schema = () => (_deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_waitSpeech_parameter_0$schema$value ??= z.object({
+  'text': z.string().describe('Plain phrase to speak.'),
+  'speaker': z.string().optional().describe('Speaker to reuse; omission uses the saved Host voice.'),
+  'speed': z.number().optional().describe('Provider rate to reuse; omission uses the saved Host voice.'),
 }))
-let _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_transcribe_parameter_0$schema$value
-const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_transcribe_parameter_0$schema = () => (_deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_transcribe_parameter_0$schema$value ??= z.object({
-  'wavBase64': z.string().describe('Complete WAV bytes; audio remains transient.'),
+let _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_waitSpeech_result$schema$value
+const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_waitSpeech_result$schema = () => (_deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_waitSpeech_result$schema$value ??= z.object({
+  'sampleRate': z.number().optional().describe('Actual rate for this request; always 24 kHz for the realtime provider.'),
+  'audio': z.string().describe('Canonical base64 audio at the reported sample rate.'),
 }))
-let _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_transcribe_result$schema$value
-const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_transcribe_result$schema = () => (_deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_transcribe_result$schema$value ??= z.object({
-  'text': z.string().describe('Recognized text; an empty string means no speech was recognized.'),
+let _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_parameter_0_strict$schema$value
+const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_parameter_0_strict$schema = () => (_deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_parameter_0_strict$schema$value ??= z.strictObject({
+  'instructions': z.string().describe('System message guiding chat and audio style.'),
+  'speaker': z.string().describe('Seeduplex voice identifier.'),
+  'speed': z.number().optional().describe('Provider speech rate in [-50, 100].'),
+  'loudness': z.number().optional().describe('Provider loudness in [-50, 100].'),
+  'tools': z.array(z.strictObject({
+  'type': z.literal("function").describe('Provider tool kind; always a function.'),
+  'name': z.string().describe('Function name the model must call.'),
+  'description': z.string().describe('Natural-language description of when to call it.'),
+  'parameters': z.strictObject({
+  'type': z.literal("object").describe('Always an object argument.'),
+  'properties': z.record(z.string(), z.strictObject({
+  'type': z.string().describe('JSON Schema scalar type.'),
+  'description': z.string().optional().describe('Optional argument description shown to the model.'),
+})).readonly().describe('Named string arguments.'),
+  'required': z.array(z.string()).optional().describe('Required argument names.'),
+}).describe('JSON Schema describing the argument object.'),
+})).optional().describe('Function tools callable by the model.'),
+  'dialogId': z.string().optional().describe('Existing dialog id to continue; omitted starts a fresh context.'),
+  'video': z.boolean().optional().describe('Request the SeedRealtime 1.0 session that accepts camera frames.'),
 }))
-let _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_synthesize_parameter_0_strict$schema$value
-const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_synthesize_parameter_0_strict$schema = () => (_deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_synthesize_parameter_0_strict$schema$value ??= z.strictObject({
-  'deepseekSpeaker': z.union([z.literal("stella"), z.literal("tide")]).optional(),
-  'text': z.string().describe('Plain text to speak.'),
-  'voice': z.strictObject({
-  'speaker': z.string().describe('Doubao speaker identifier.'),
-  'speechRate': z.number().describe('Integer provider rate from -50 through 100; zero keeps the original rate.'),
-  'pitch': z.number().describe('Integer provider pitch adjustment from -12 through 12.'),
-  'style': z.union([z.literal("natural"), z.literal("gentle"), z.literal("lively")]).describe('Instruction preset; natural sends no style instruction.'),
-}).optional().describe('Complete preview selection; omission captures the current saved Host defaults.'),
-}))
-let _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_transcribe_parameter_0_strict$schema$value
-const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_transcribe_parameter_0_strict$schema = () => (_deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_transcribe_parameter_0_strict$schema$value ??= z.strictObject({
-  'wavBase64': z.string().describe('Complete WAV bytes; audio remains transient.'),
+let _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_waitSpeech_parameter_0_strict$schema$value
+const _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_waitSpeech_parameter_0_strict$schema = () => (_deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_waitSpeech_parameter_0_strict$schema$value ??= z.strictObject({
+  'text': z.string().describe('Plain phrase to speak.'),
+  'speaker': z.string().optional().describe('Speaker to reuse; omission uses the saved Host voice.'),
+  'speed': z.number().optional().describe('Provider rate to reuse; omission uses the saved Host voice.'),
 }))
 
 export const TYPERT_REMOTE = createTypertRemoteInfo({
@@ -77,7 +144,7 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
   methods: {
     'voiceSpeech/catalog': {
       service: 'voiceSpeech',
-      description: 'Read recording and playback preferences without starting provider requests.',
+      description: 'Read the saved voice without starting a provider request.',
       invocation: { kind: 'direct' },
       parameters: [
       ],
@@ -87,31 +154,71 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
         typeSymbol: '@deepseek-ai/dsh-voice-speech-doubao/types#VoiceSpeechCatalog',
         create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_catalog_result$schema,
         description: 'safe browser settings; credential values are never included.',
-        jsonSchema: {"type":"object","properties":{"credentialRefs":{"type":"object","properties":{"apiKey":{"type":"string"},"appId":{"type":"string"},"accessToken":{"type":"string"}},"required":["apiKey","appId","accessToken"],"additionalProperties":true,"description":"Reference names only; secret values never leave the Host."},"asrProvider":{"type":"string","enum":["deepseek","doubao"]},"ttsProvider":{"type":"string","enum":["deepseek","doubao"]},"deepseekSpeaker":{"type":"string","enum":["stella","tide"]},"voice":{"type":"object","properties":{"speaker":{"type":"string","description":"Doubao speaker identifier."},"speechRate":{"type":"number","description":"Integer provider rate from -50 through 100; zero keeps the original rate."},"pitch":{"type":"number","description":"Integer provider pitch adjustment from -12 through 12."},"style":{"type":"string","enum":["natural","gentle","lively"],"description":"Instruction preset; natural sends no style instruction."}},"required":["speaker","speechRate","pitch","style"],"additionalProperties":true,"description":"Current saved selection; a request preview never changes it."},"voices":{"type":"array","items":{"type":"object","properties":{"speaker":{"type":"string","description":"Doubao speaker identifier."},"name":{"type":"string","description":"Official speaker name; a custom speaker uses its configured identifier."},"styles":{"type":"array","items":{"type":"string","enum":["natural","gentle","lively"]},"description":"Styles verified for this speaker; unknown custom speakers allow natural only."}},"required":["speaker","name","styles"],"additionalProperties":true},"description":"Compatible speaker presets, including the configured custom speaker when needed."},"settingsNamespace":{"type":"string","description":"Loader entry id used by ConfigForm; absent outside a profile composition."},"sampleRate":{"type":"number","description":"Mono PCM16 synthesis sample rate in Hz."},"silenceMs":{"type":"number","description":"Silence duration ending one recorded utterance."},"maxUtteranceMs":{"type":"number","description":"Maximum duration of one utterance."},"threshold":{"type":"number","description":"Minimum microphone RMS treated as speech."},"minSpeechMs":{"type":"number","description":"Minimum sustained microphone speech before interrupting playback."},"maxTextLength":{"type":"number","description":"Maximum Unicode code points accepted by one synthesis request."}},"required":["voice","voices","sampleRate","silenceMs","maxUtteranceMs","threshold","minSpeechMs","maxTextLength"],"additionalProperties":true},
+        jsonSchema: {"type":"object","properties":{"credentialRefs":{"type":"object","properties":{"apiKey":{"type":"string"},"appId":{"type":"string"},"accessToken":{"type":"string"}},"required":["apiKey","appId","accessToken"],"additionalProperties":true,"description":"Reference names only; secret values never leave the Host."},"voice":{"type":"object","properties":{"speaker":{"type":"string","description":"Doubao speaker identifier."},"speed":{"type":"number","description":"Integer provider rate from -50 through 100; zero keeps the original rate."}},"required":["speaker","speed"],"additionalProperties":true,"description":"Current saved selection; a request preview never changes it."},"voices":{"type":"array","items":{"type":"object","properties":{"speaker":{"type":"string","description":"Doubao speaker identifier."},"name":{"type":"string","description":"Official speaker name; a custom speaker uses its configured identifier."}},"required":["speaker","name"],"additionalProperties":true},"description":"Compatible speaker presets, including the configured custom speaker when needed."},"settingsNamespace":{"type":"string","description":"Loader entry id used by ConfigForm; absent outside a profile composition."},"maxTextLength":{"type":"number","description":"Maximum Unicode code points accepted by one hold phrase or preview."}},"required":["voice","voices","maxTextLength"],"additionalProperties":true},
       },
-      sourceLocation: {"file":"packages/experimental/voice-speech-doubao/src/index.ts","line":151,"column":3},
+      sourceLocation: {"file":"packages/experimental/voice-speech-doubao/src/index.ts","line":122,"column":3},
     },
-    'voiceSpeech/synthesize': {
+    'voiceSpeech/realtime': {
       service: 'voiceSpeech',
-      description: 'Stream consecutive PCM16 little-endian mono audio chunks for one sentence.',
+      description: 'Hold one full-duplex realtime voice session for the calling Client. The Client streams 20 ms microphone packets and executes announced tool calls; this Host forwards both directions and owns provider credentials.',
       mode: 'stream',
       invocation: { kind: 'direct' },
       parameters: [
         {
           name: 'request',
-          description: 'plain text with optional one-request preview preferences.',
+          description: 'instructions, voice and tools for this call.',
           source: 'json',
           codec: {
             mode: 'strict',
-            typeSymbol: '@deepseek-ai/dsh-voice-speech-doubao/types#VoiceSynthesisRequest',
-            create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_synthesize_parameter_0$schema,
-            jsonSchema: {"type":"object","properties":{"deepseekSpeaker":{"type":"string","enum":["stella","tide"]},"text":{"type":"string","description":"Plain text to speak."},"voice":{"type":"object","properties":{"speaker":{"type":"string","description":"Doubao speaker identifier."},"speechRate":{"type":"number","description":"Integer provider rate from -50 through 100; zero keeps the original rate."},"pitch":{"type":"number","description":"Integer provider pitch adjustment from -12 through 12."},"style":{"type":"string","enum":["natural","gentle","lively"],"description":"Instruction preset; natural sends no style instruction."}},"required":["speaker","speechRate","pitch","style"],"additionalProperties":true,"description":"Complete preview selection; omission captures the current saved Host defaults."}},"required":["text"],"additionalProperties":true},
+            typeSymbol: '@deepseek-ai/dsh-voice-speech-doubao/types#RealtimeCallRequest',
+            create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_parameter_0$schema,
+            jsonSchemaError: 'typert tool schema: selected dictionaries require string keys and unconstrained JSON values',
           },
           strictCodec: {
             mode: 'strict',
-            typeSymbol: '@deepseek-ai/dsh-voice-speech-doubao/types#VoiceSynthesisRequest',
-            create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_synthesize_parameter_0_strict$schema,
-            jsonSchema: {"type":"object","properties":{"deepseekSpeaker":{"type":"string","enum":["stella","tide"]},"text":{"type":"string","description":"Plain text to speak."},"voice":{"type":"object","properties":{"speaker":{"type":"string","description":"Doubao speaker identifier."},"speechRate":{"type":"number","description":"Integer provider rate from -50 through 100; zero keeps the original rate."},"pitch":{"type":"number","description":"Integer provider pitch adjustment from -12 through 12."},"style":{"type":"string","enum":["natural","gentle","lively"],"description":"Instruction preset; natural sends no style instruction."}},"required":["speaker","speechRate","pitch","style"],"additionalProperties":false,"description":"Complete preview selection; omission captures the current saved Host defaults."}},"required":["text"],"additionalProperties":false},
+            typeSymbol: '@deepseek-ai/dsh-voice-speech-doubao/types#RealtimeCallRequest',
+            create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_parameter_0_strict$schema,
+            jsonSchemaError: 'typert tool schema: selected dictionaries require string keys and unconstrained JSON values',
+          },
+        },
+      ],
+      uplink: {
+        codec: {
+          mode: 'strict',
+          typeSymbol: '@deepseek-ai/dsh-voice-speech-doubao/types#RealtimeUplink',
+          create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_uplink$schema,
+        },
+      },
+      cancellation: { parameter: 'signal' },
+      result: {
+        mode: 'strict',
+        typeSymbol: '@deepseek-ai/dsh-voice-speech-doubao/types#RealtimeEvent',
+        create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_realtime_result$schema,
+        description: 'normalized provider events until the session closes.',
+        jsonSchema: {"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"session.created"},"id":{"type":"string"}},"required":["type"],"additionalProperties":true},{"type":"object","properties":{"type":{"type":"string","enum":["session.updated","session.closed","input_audio_buffer.committed","response.canceled"]}},"required":["type"],"additionalProperties":true},{"type":"object","properties":{"type":{"type":"string","const":"response.created"}},"required":["type"],"additionalProperties":true},{"type":"object","properties":{"type":{"type":"string","const":"conversation.item.input_audio_transcription.started"}},"required":["type"],"additionalProperties":true},{"type":"object","properties":{"type":{"type":"string","enum":["conversation.item.input_audio_transcription.delta","conversation.item.input_audio_transcription.completed","conversation.item.input_audio_transcription.failed"]},"text":{"type":"string"}},"required":["type","text"],"additionalProperties":true},{"type":"object","properties":{"type":{"type":"string","enum":["response.output_text.delta","response.output_text.done"]},"text":{"type":"string"}},"required":["type","text"],"additionalProperties":true},{"type":"object","properties":{"type":{"type":"string","enum":["response.output_audio.started","response.output_audio.done"]}},"required":["type"],"additionalProperties":true},{"type":"object","properties":{"type":{"type":"string","const":"response.output_audio.delta"},"audio":{"type":"string"}},"required":["type","audio"],"additionalProperties":true},{"type":"object","properties":{"type":{"type":"string","const":"response.function_call_arguments.done"},"items":{"type":"array","items":{"type":"object","properties":{"callId":{"type":"string","description":"Provider call id; the result must reuse it."},"name":{"type":"string","description":"Declared function name."},"arguments":{"type":"string","description":"Raw JSON argument string."}},"required":["callId","name","arguments"],"additionalProperties":true}}},"required":["type","items"],"additionalProperties":true},{"type":"object","properties":{"type":{"type":"string","const":"response.done"}},"required":["type"],"additionalProperties":true},{"type":"object","properties":{"type":{"type":"string","const":"error"},"code":{"type":"number"},"message":{"type":"string"}},"required":["type","message"],"additionalProperties":true}]},
+      },
+      sourceLocation: {"file":"packages/experimental/voice-speech-doubao/src/index.ts","line":141,"column":10},
+    },
+    'voiceSpeech/waitSpeech': {
+      service: 'voiceSpeech',
+      description: 'Synthesize one short hold phrase with a throwaway Seeduplex session. The main call\'s pending tool invocation is not touched, so the phrase can play while the Agent still runs and keeps the exact call voice.',
+      invocation: { kind: 'direct' },
+      parameters: [
+        {
+          name: 'request',
+          description: 'phrase and optional speaker or rate; omission uses the saved voice.',
+          source: 'json',
+          codec: {
+            mode: 'strict',
+            typeSymbol: '@deepseek-ai/dsh-voice-speech-doubao/types#RealtimeWaitSpeechRequest',
+            create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_waitSpeech_parameter_0$schema,
+            jsonSchema: {"type":"object","properties":{"text":{"type":"string","description":"Plain phrase to speak."},"speaker":{"type":"string","description":"Speaker to reuse; omission uses the saved Host voice."},"speed":{"type":"number","description":"Provider rate to reuse; omission uses the saved Host voice."}},"required":["text"],"additionalProperties":true},
+          },
+          strictCodec: {
+            mode: 'strict',
+            typeSymbol: '@deepseek-ai/dsh-voice-speech-doubao/types#RealtimeWaitSpeechRequest',
+            create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_waitSpeech_parameter_0_strict$schema,
+            jsonSchema: {"type":"object","properties":{"text":{"type":"string","description":"Plain phrase to speak."},"speaker":{"type":"string","description":"Speaker to reuse; omission uses the saved Host voice."},"speed":{"type":"number","description":"Provider rate to reuse; omission uses the saved Host voice."}},"required":["text"],"additionalProperties":false},
           },
         },
       ],
@@ -119,44 +226,11 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
       result: {
         mode: 'strict',
         typeSymbol: '@deepseek-ai/dsh-voice-speech-doubao/types#VoiceAudioChunk',
-        create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_synthesize_result$schema,
-        description: 'base64 audio chunks; a failure after output leaves partial audio.',
-        jsonSchema: {"type":"object","properties":{"sampleRate":{"type":"number","description":"Actual rate for this request, including after provider changes."},"audio":{"type":"string","description":"Canonical base64 audio, using the catalog's sample rate."}},"required":["audio"],"additionalProperties":true},
+        create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_waitSpeech_result$schema,
+        description: 'PCM16 24 kHz audio in base64.',
+        jsonSchema: {"type":"object","properties":{"sampleRate":{"type":"number","description":"Actual rate for this request; always 24 kHz for the realtime provider."},"audio":{"type":"string","description":"Canonical base64 audio at the reported sample rate."}},"required":["audio"],"additionalProperties":true},
       },
-      sourceLocation: {"file":"packages/experimental/voice-speech-doubao/src/index.ts","line":196,"column":10},
-    },
-    'voiceSpeech/transcribe': {
-      service: 'voiceSpeech',
-      description: 'Transcribe one complete WAV recording without submitting to an Agent.',
-      invocation: { kind: 'direct' },
-      parameters: [
-        {
-          name: 'request',
-          description: 'canonical base64 16 kHz mono PCM16 WAV.',
-          source: 'json',
-          codec: {
-            mode: 'strict',
-            typeSymbol: '@deepseek-ai/dsh-voice-speech-doubao/types#VoiceTranscriptionRequest',
-            create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_transcribe_parameter_0$schema,
-            jsonSchema: {"type":"object","properties":{"wavBase64":{"type":"string","description":"Complete WAV bytes; audio remains transient."}},"required":["wavBase64"],"additionalProperties":true},
-          },
-          strictCodec: {
-            mode: 'strict',
-            typeSymbol: '@deepseek-ai/dsh-voice-speech-doubao/types#VoiceTranscriptionRequest',
-            create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_transcribe_parameter_0_strict$schema,
-            jsonSchema: {"type":"object","properties":{"wavBase64":{"type":"string","description":"Complete WAV bytes; audio remains transient."}},"required":["wavBase64"],"additionalProperties":false},
-          },
-        },
-      ],
-      cancellation: { parameter: 'signal' },
-      result: {
-        mode: 'strict',
-        typeSymbol: '@deepseek-ai/dsh-voice-speech-doubao/types#VoiceTranscript',
-        create: _deepseek_ai_dsh_voice_speech_doubao_voiceSpeech_transcribe_result$schema,
-        description: 'final recognized text, empty when no speech was recognized.',
-        jsonSchema: {"type":"object","properties":{"text":{"type":"string","description":"Recognized text; an empty string means no speech was recognized."}},"required":["text"],"additionalProperties":true},
-      },
-      sourceLocation: {"file":"packages/experimental/voice-speech-doubao/src/index.ts","line":169,"column":9},
+      sourceLocation: {"file":"packages/experimental/voice-speech-doubao/src/index.ts","line":215,"column":9},
     },
   },
 }, z)

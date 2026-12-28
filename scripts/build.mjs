@@ -1,5 +1,6 @@
 /** Build each plugin with local tools and the committed Typert artifacts. */
 import { spawnSync } from 'node:child_process'
+import { rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 const root = resolve(import.meta.dirname, '..')
 function run(file, args = [], cwd = root) {
@@ -8,6 +9,9 @@ function run(file, args = [], cwd = root) {
 }
 function build(name) {
   const path = `packages/experimental/${name}`
+  // Remove previous declarations so deleted modules cannot survive into the
+  // packaged release.
+  rmSync(resolve(root, path, 'lib/types'), { recursive: true, force: true })
   run('node_modules/typescript/bin/tsc', ['--noEmit', 'false', '--rewriteRelativeImportExtensions', '-p', `${path}/tsconfig.json`])
   run('node_modules/tsdown/dist/run.mjs', [], resolve(root, path))
 }

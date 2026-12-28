@@ -17,7 +17,7 @@ function registerSettings(ctx: Context): void {
     form: namespace => ctx.configForms.get<PersonalAgentPreferences>(namespace),
   })
   const actions: PersonalAgentSettingsInjected = {
-    hooks: { personalSettings: settings.state }, open: () => { settings.open() }, close: () => { settings.close() },
+    hooks: { personalSettings: settings.state }, open: () => { settings.open() }, leave: () => { settings.close() },
     edit: (field, value) => { settings.edit(field, value) }, defaults: () => { settings.defaults() }, cancel: () => { settings.cancel() }, apply: () => settings.apply(),
   }
   ctx.effect(() => ctx.locale.register(PERSONAL_NS, {

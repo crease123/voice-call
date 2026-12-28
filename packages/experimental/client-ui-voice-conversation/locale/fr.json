@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Commandes de conversation vocale",
-    "description": "Appels vocaux continus avec réglages de voix, essais sans enregistrement et détection de parole ajustable."
+    "title": "Contrôles d’appel",
+    "description": "Appels vocaux et vidéo en temps réel avec sous-titres, délégation à l’Agent et compte rendu d’appel."
   }
 }

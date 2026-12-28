@@ -58,7 +58,7 @@ jobs:
           fi
 
       - run: pnpm run build
-      - run: pnpm run test:voice-output
+      - run: pnpm run test
 
       # Assembles dist/*.tgz: the three components plus the bundle that embeds
       # them, with credentials and machine paths stripped.

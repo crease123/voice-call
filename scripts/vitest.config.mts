@@ -27,6 +27,12 @@ export default defineConfig({
     { find: /^@deepseek-ai\/dsh-personal-agent\/types$/, replacement: resolve(repositoryRoot, 'packages/experimental/personal-agent/src/types.ts') },
     { find: /^@deepseek-ai\/dsh-personal-agent\/remote$/, replacement: resolve(repositoryRoot, 'packages/experimental/personal-agent/lib/typert.remote-client.js') },
     { find: /^@deepseek-ai\/dsh-voice-speech-doubao\/types$/, replacement: resolve(repositoryRoot, 'packages/experimental/voice-speech-doubao/src/types.ts') },
+    // These two packages became dynamic plugin packages in DSH 0.2.3: their Node
+    // root entry is now the empty Host entry, while the client export carries the
+    // values. The browser module table answers both spellings; tests alias the
+    // root to the client source to see the same exports.
+    { find: /^@deepseek-ai\/dsh-client-ui-primitives$/, replacement: resolve(harnessRoot, 'packages/client/ui-primitives/src/client/index.ts') },
+    { find: /^@deepseek-ai\/dsh-client-ui-slots$/, replacement: resolve(harnessRoot, 'packages/client/ui-slots/src/client/index.ts') },
     ...alias,
   ], dedupe: ['react', 'react-dom', 'vitest', '@testing-library/react'] },
   test: {

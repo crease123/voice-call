@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Voice call",
-    "description": "Converse com o agente atual usando Doubao e preferências de voz configuráveis."
+    "title": "Chamada de voz",
+    "description": "Chamadas de voz e vídeo em tempo real com o agente atual usando Doubao Seeduplex e SeedRealtime."
   }
 }

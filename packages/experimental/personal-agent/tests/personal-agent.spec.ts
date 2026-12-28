@@ -4,17 +4,19 @@ import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Group from '@deepseek-ai/cordis-plugin-group'
 import AgentRegistry, { assembleContextFor, type Agent, type AgentHandle } from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
+import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import AgentPresets from '@deepseek-ai/dsh-agent-preset-registry'
 import type { PresetDefinition } from '@deepseek-ai/dsh-agent-preset-registry'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
-import SessionProjections from '@deepseek-ai/dsh-session-projection'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import SystemPrompt, { renderContextSnapshot, renderPrompt } from '@deepseek-ai/dsh-system-prompt'
-import Tools from '@deepseek-ai/dsh-tools'
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
 import TypertRegistry from '@deepseek-ai/dsh-typert-registry'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
 import LlmRuntime, { LlmAdapter, createUserMessage, type GenerateOptions, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import { afterEach, expect, it } from 'vitest'
-import PersonalAgent from '../src/index.ts'
+import { Service } from '@deepseek-ai/cordis'
+import PersonalAgent from '../lib/index.js'
+import * as Persona from '@deepseek-ai/dsh-persona'
 
 const contexts: Context[] = []
 afterEach(async () => { for (const ctx of contexts.splice(0).reverse()) await ctx.fiber.dispose() })
@@ -36,23 +38,26 @@ async function fixture() {
   await ctx.plugin(Loader)
   await ctx.plugin(TypertRegistry)
   ctx.loader.builtins.group = Group
-  await ctx.plugin(LlmRuntime)
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(SessionProjections)
-  await ctx.plugin(SystemPrompt, { includeHarnessIdentity: false })
-  await ctx.plugin(Tools)
-  await ctx.plugin(NativeToolExecutor)
-  await ctx.plugin(AgentRegistry)
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await mountAgentLoopTestDependencies(ctx, { systemPrompt: { includeHarnessIdentity: false } })
+  await ctx.plugin(AgentLoop, {})
   await ctx.plugin(AgentPresets, { default: 'standard' })
+  const interrupted: string[] = []
+  const children = [{ id: SessionId('worker'), createdAt: 1, mode: 'continuable' as const, label: 'worker', name: 'worker',
+    depth: 1, parentId: SessionId('call-cancel'), path: 'worker' }]
+  await ctx.plugin(class FakeSubagents extends Service {
+    constructor(owner: Context) { super(owner, 'subagents', true) }
+    async listDescendants(): Promise<typeof children> { return children }
+    interrupt(id: SessionId): void { interrupted.push(id) }
+  })
   ctx.loader.builtins['standard-tool'] = { inject: ['tools'], apply: (owner: Context) => {
-    owner.effect(() => owner.tools.register({ name: 'sample_tool', description: 'A retained Standard tool.',
-      parameters: { type: 'object', properties: {}, additionalProperties: false },
+    owner.effect(() => owner.tools.register(defineTool({ name: 'sample_tool', description: 'A retained Standard tool.',
+      parameters: {},
       output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
-      execute: async () => 'done' }))
+      execute: async () => 'done' })))
   } }
+  ctx.loader.builtins['test-persona'] = Persona
   const standard: PresetDefinition['plugins'] = [
-    { id: 'persona', name: '@deepseek-ai/dsh-persona', config: { prefix: 'Standard coding Agent.' } },
+    { id: 'persona', name: 'cordis:test-persona', config: { prefix: 'Standard coding Agent.' } },
     { id: 'tool', name: 'cordis:standard-tool', disabled: { __jsExpr: 'false' } },
   ]
   ctx.effect(() => ctx.agentPresets.register({ id: 'standard', plugins: standard }))
@@ -85,13 +90,13 @@ async function fixture() {
     await entry.update({ config: next }); await entry.fiber!.await()
     expect(entry.fiber === fiber).toBe(true)
   }
-  return { ctx, api, entry, create, close, prompt, update, adapter }
+  return { ctx, api, entry, create, close, prompt, update, adapter, interrupted, children }
 }
 
 it('does not register a preset or override the existing persona', async () => {
   const b = await fixture(), agent = await b.create('ordinary')
   expect(await b.ctx.agentPresets.list()).toMatchObject([{ id: 'standard' }])
-  expect(b.ctx.tools.schemas(agent).map(tool => tool.name)).toEqual(['sample_tool'])
+  expect(ToolStep.capture(b.ctx.tools, agent).declarations.map(tool => tool.name)).toEqual(['sample_tool'])
   expect((await b.prompt(agent)).system).toBe('Standard coding Agent.')
   await b.update('This legacy persona must not be injected.', 'Updated call instructions.')
   expect((await b.prompt(agent)).system).toBe('Standard coding Agent.')
@@ -122,7 +127,9 @@ it('acknowledges voice context before input, retains other clients, and restores
 
     当前交流方式：实时语音通话。以下表达要求仅在当前通话期间生效。
 
-    语音中：每次先说两句。",
+    语音中：每次先说两句。
+
+    通话中的耗时、多步任务优先交给可用的 subagent。把目标、必要上下文和交付要求一次说清，避免转交无关内容。收到启动回执后简短确认并结束当前回答，继续接受用户输入，不调用 wait_agent 等待；启动失败要如实说明。用 list_agents 核对状态，用 send_message 把补充要求转给同一个子 Agent。只有用户明确要求停止某个任务、且目标明确时，才调用 voice_cancel_task；只确认已发出停止请求，实际结果以任务回报为准。收到子 Agent 结束通知时，先回答当下用户的问题（如果有），并简短报告任务的真实结果，细节留在原聊天。",
         "system": "Standard coding Agent.",
       },
     }
@@ -142,7 +149,9 @@ it('applies edited call guidance to the next assembly of an active call', async 
 
     当前交流方式：实时语音通话。以下表达要求仅在当前通话期间生效。
 
-    更新的通话提示 {{literal}}。",
+    更新的通话提示 {{literal}}。
+
+    通话中的耗时、多步任务优先交给可用的 subagent。把目标、必要上下文和交付要求一次说清，避免转交无关内容。收到启动回执后简短确认并结束当前回答，继续接受用户输入，不调用 wait_agent 等待；启动失败要如实说明。用 list_agents 核对状态，用 send_message 把补充要求转给同一个子 Agent。只有用户明确要求停止某个任务、且目标明确时，才调用 voice_cancel_task；只确认已发出停止请求，实际结果以任务回报为准。收到子 Agent 结束通知时，先回答当下用户的问题（如果有），并简短报告任务的真实结果，细节留在原聊天。",
       "system": "Standard coding Agent.",
     }
   `)
@@ -170,11 +179,15 @@ it('records current voice and text snapshots through the real AgentLoop without 
       },
       {
         "source": "runtime-context",
-        "text": "Current runtime context. This snapshot supersedes earlier runtime-context snapshots.
+        "text": "<system-reminder>
+    The following information describes your current session:
 
     当前交流方式：实时语音通话。以下表达要求仅在当前通话期间生效。
 
-    语音中：每次先说两句。",
+    语音中：每次先说两句。
+
+    通话中的耗时、多步任务优先交给可用的 subagent。把目标、必要上下文和交付要求一次说清，避免转交无关内容。收到启动回执后简短确认并结束当前回答，继续接受用户输入，不调用 wait_agent 等待；启动失败要如实说明。用 list_agents 核对状态，用 send_message 把补充要求转给同一个子 Agent。只有用户明确要求停止某个任务、且目标明确时，才调用 voice_cancel_task；只确认已发出停止请求，实际结果以任务回报为准。收到子 Agent 结束通知时，先回答当下用户的问题（如果有），并简短报告任务的真实结果，细节留在原聊天。
+    </system-reminder>",
       },
       {
         "source": "user",
@@ -182,9 +195,11 @@ it('records current voice and text snapshots through the real AgentLoop without 
       },
       {
         "source": "runtime-context",
-        "text": "Current runtime context. This snapshot supersedes earlier runtime-context snapshots.
+        "text": "<system-reminder>
+    The following information describes your current session. It replaces earlier versions of this context, including any retained in conversation summaries.
 
-    当前交流方式：文字。之前的语音通话状态和仅限通话的表达要求已结束；按当前用户请求决定回答长度。",
+    当前交流方式：文字。之前的语音通话状态和仅限通话的表达要求已结束；按当前用户请求决定回答长度。
+    </system-reminder>",
       },
     ]
   `)
@@ -234,10 +249,27 @@ it('clears calls immediately on service unload, including streams paused after a
   expect(() => b.api.catalog(new AbortController().signal)).toThrow()
 })
 
+it('offers background-task cancellation only during a call and only for a live child', async () => {
+  const b = await fixture(), agent = await b.create('call-cancel')
+  const admitted = async () => ToolStep.capture(b.ctx.tools, agent).declarations
+  expect((await admitted()).map(tool => tool.name)).not.toContain('voice_cancel_task')
+  const lifetime = new AbortController(), stream = b.api.call(agent.id, lifetime.signal)
+  await stream.next()
+  const tools = await admitted()
+  expect(tools.map(tool => tool.name)).toContain('voice_cancel_task')
+  const tool = tools.find(candidate => candidate.name === 'voice_cancel_task')!
+  const run = (target: string) => tool.execute({ target }, { agent, signal: new AbortController().signal } as never)
+  await expect(run('worker')).rejects.toThrow('no running turn')
+  expect(b.interrupted).toEqual([])
+  await expect(run('missing')).rejects.toThrow('No direct child matches')
+  lifetime.abort(); await stream.return()
+  expect((await admitted()).map(tool => tool.name)).not.toContain('voice_cancel_task')
+})
+
 it('reports built-in call instructions independently of saved overrides', async () => {
   const b = await fixture(), signal = new AbortController().signal
   const defaults = b.api.catalog(signal).defaultCallPrompt
-  expect(defaults).toBe(PersonalAgent.Config({}).callPrompt)
+  expect(defaults).toBe(PersonalAgent.Config({}).callPrompt.get())
   expect(defaults).not.toBe(b.api.catalog(signal).callPrompt)
   await b.update('Keep the legacy base.', 'A different saved call prompt.')
   expect(b.api.catalog(signal)).toMatchObject({ callPrompt: 'A different saved call prompt.', defaultCallPrompt: defaults })

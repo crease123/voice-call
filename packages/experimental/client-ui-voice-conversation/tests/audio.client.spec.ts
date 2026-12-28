@@ -18,8 +18,13 @@ function fixture() {
   const addModule = vi.fn(async () => {}), close = vi.fn(async () => {}), resume = vi.fn(async () => {})
   const worklet = { port: { onmessage: null as ((event: MessageEvent) => void) | null, close: vi.fn() },
     onprocessorerror: null as (() => void) | null, disconnect: vi.fn() }
+  const gains: Array<{ gain: { value: number; setValueAtTime: ReturnType<typeof vi.fn> }; connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> }> = []
   const context = { state: 'running', sampleRate: 16000, currentTime: 1, destination: {}, audioWorklet: { addModule }, close, resume, suspend: vi.fn(async () => {}),
-    createGain: vi.fn(() => ({ gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() })),
+    createGain: vi.fn(() => {
+      const gain = { gain: { value: 1, setValueAtTime: vi.fn() }, connect: vi.fn(), disconnect: vi.fn() }
+      gains.push(gain)
+      return gain
+    }),
     createMediaStreamSource: vi.fn(() => ({ connect: vi.fn(), disconnect: vi.fn() })),
     createBuffer: vi.fn((_channels: number, length: number, sampleRate: number) => ({
       duration: length / sampleRate, getChannelData: () => new Float32Array(length),
@@ -35,7 +40,7 @@ function fixture() {
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:worklet')
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  return { audio: new BrowserCallAudio(), context, worklet, played, tracks, getUserMedia, addModule, close }
+  return { audio: new BrowserCallAudio(), context, worklet, played, gains, tracks, getUserMedia, addModule, close }
 }
 
 it('captures transferable samples and disconnects the microphone/worklet on disposal', async () => {
@@ -65,6 +70,20 @@ it('queues PCM chunks consecutively and interruption unblocks playback waits imm
   for (const source of b.played) { expect(source.stop).toHaveBeenCalledOnce(); expect(source.disconnect).toHaveBeenCalledOnce() }
   b.audio.append('AAA=', 24000); expect(b.played[2]!.start).toHaveBeenCalledWith(1)
   b.played[2]!.onended?.(); await b.audio.drain(); await b.audio.dispose()
+})
+
+it('silences scheduled playback through one master gain without dropping it', async () => {
+  const b = fixture()
+  await b.audio.activate()
+  expect(b.gains).toHaveLength(1)
+  b.audio.append('AAA=', 24000)
+  expect(b.gains[1]!.connect).toHaveBeenCalledWith(b.gains[0])
+  b.audio.setMuted(true)
+  expect(b.gains[0]!.gain.setValueAtTime).toHaveBeenLastCalledWith(0, 1)
+  b.audio.setMuted(false)
+  expect(b.gains[0]!.gain.setValueAtTime).toHaveBeenLastCalledWith(1, 1)
+  await b.audio.dispose()
+  expect(b.gains[0]!.disconnect).toHaveBeenCalledOnce()
 })
 
 it('aborts pending permission without waiting for the grant and stops late granted tracks', async () => {

@@ -8,9 +8,9 @@ import type { SpeechRemote } from './call.ts'
 /** Credential references are supplied by the Host; only presence is readable. */
 export interface VoiceCredential { ref: string; configured: boolean; writable: boolean }
 /** Host-owned fields editable by the voice settings form. */
-export interface VoiceSettingsValues extends VoicePreferences { threshold: number; minSpeechMs: number; asrProvider?: 'deepseek' | 'doubao'; ttsProvider?: 'deepseek' | 'doubao'; deepseekSpeaker?: 'stella' | 'tide' }
+export type VoiceSettingsValues = VoicePreferences
 /** A panel draft includes device-local gain without adding it to Host settings. */
-export interface VoiceSettingsDraft extends VoiceSettingsValues { volume: number }
+export interface VoiceSettingsDraft extends VoicePreferences { volume: number }
 /** Immutable panel state; opening starts a new draft from accepted values. */
 export interface VoiceSettingsState {
   open: boolean
@@ -48,9 +48,24 @@ export function createVoiceVolume(): SnapshotStore<{ volume: number }> {
   return store
 }
 
-/** One settings owner, shared by the General row and the root overlay. */
+/** Call surface selected for new calls; both modes use the Doubao realtime provider. */
+export type VoiceCallMode = 'voice' | 'video'
+/** Persisted local call mode; it never changes Host voice preferences. */
+export interface VoiceModeState { mode: VoiceCallMode }
+
+/**
+ * Create this client's call mode choice; stored values from older versions become a voice call.
+ * @returns one store for the plugin's entire mounted lifetime.
+ */
+export function createVoiceMode(): SnapshotStore<VoiceModeState> {
+  const store = createSnapshotStore<VoiceModeState>({ mode: 'voice' }, { persist: { name: 'dsh.voice-conversation.call-mode.v2' } })
+  if (store.getSnapshot().mode !== 'video') store.set({ mode: 'voice' })
+  return store
+}
+
+/** One settings owner, shared by the settings section and its preview. */
 export class VoiceSettingsController {
-  /** Shared observable draft and operation state for the row and dialog. */
+  /** Shared observable draft and operation state for the section. */
   readonly state = createSnapshotStore<VoiceSettingsState>({ open: false, example: '', busy: false, preview: false, writable: false })
   private readonly lifetime = new AbortController()
   private panel = new AbortController()
@@ -93,12 +108,12 @@ export class VoiceSettingsController {
         this.form = catalog.settingsNamespace === undefined ? undefined : this.dependencies.form(catalog.settingsNamespace)
         const saved = this.form?.getSnapshot()
         this.revision = saved?.revision
-        const values = saved?.status === 'ready' && saved.value !== undefined ? saved.value : { asrProvider: catalog.asrProvider, ttsProvider: catalog.ttsProvider, deepseekSpeaker: catalog.deepseekSpeaker, ...catalog.voice, threshold: catalog.threshold, minSpeechMs: catalog.minSpeechMs }
+        const values = saved?.status === 'ready' && saved.value !== undefined ? saved.value : catalog.voice
         this.state.update((state) => {
           state.credentials = credentials
           state.credentialDraft = {}
           state.catalog = catalog
-          state.draft = { ...values, volume: gain(this.dependencies.volume.getSnapshot().volume) }
+          state.draft = { speaker: values.speaker, speed: values.speed, volume: gain(this.dependencies.volume.getSnapshot().volume) }
           state.writable = saved?.status === 'ready' && saved.writable
         })
       } catch (_error) { if (!signal.aborted) this.state.update((state) => { state.failure = 'loadError' }) }
@@ -122,10 +137,6 @@ export class VoiceSettingsController {
     this.state.update((state) => {
       if (!state.draft) return
       state.draft[key] = value
-      if (key === 'speaker') {
-        const speaker = state.catalog?.voices.find(voice => voice.speaker === value)
-        if (speaker && !speaker.styles.includes(state.draft.style)) state.draft.style = 'natural'
-      }
       state.failure = undefined
     })
   }
@@ -143,47 +154,34 @@ export class VoiceSettingsController {
     try {
       const base = this.dependencies.inherited(namespace, this.form.getSnapshot().base)
       this.resetFields = true
-      this.state.update((state) => { state.draft = { ...base, volume: 1 }; state.failure = undefined })
+      this.state.update((state) => { state.draft = { speaker: base.speaker, speed: base.speed, volume: 1 }; state.failure = undefined })
     } catch (_error) { this.state.update((state) => { state.failure = 'loadError' }) }
   }
 
-  /**
-   * Read accepted detection settings for each incoming microphone frame.
-   * @param initial - catalog settings retained by the current call.
-   * @returns saved detection values; drafts never change capture.
-   */
-  detection(initial: Pick<VoiceSpeechCatalog, 'threshold' | 'minSpeechMs'>): Pick<VoiceSpeechCatalog, 'threshold' | 'minSpeechMs'> {
-    const saved = this.form?.getSnapshot().value
-    return saved === undefined ? initial : { threshold: saved.threshold, minSpeechMs: saved.minSpeechMs }
-  }
-
-  /** Preview draft synthesis without acquiring a microphone or creating Session input. */
+  /** Preview the draft voice without acquiring a microphone or creating Session input. */
   play(): void {
     const state = this.state.getSnapshot()
     if (!state.open || !state.draft || !state.catalog || this.preview || state.busy || !state.example.trim()) return
     const abort = new AbortController(), signal = AbortSignal.any([abort.signal, this.panel.signal, this.lifetime.signal])
     const audio = this.dependencies.audio(() => gain(this.state.getSnapshot().draft?.volume ?? 1))
-    const sampleRate = state.catalog.sampleRate
     const activation = audio.activate()
     const pausing = this.dependencies.pauseCalls()
     const starting = Promise.all([activation, pausing])
-    const voice: VoicePreferences = {
-      speaker: state.draft.speaker, speechRate: state.draft.speechRate, pitch: state.draft.pitch, style: state.draft.style,
-    }
+    const voice: VoicePreferences = { speaker: state.draft.speaker, speed: state.draft.speed }
     this.state.update((next) => { next.preview = true; next.failure = undefined })
     const done = this.track((async () => {
       let resume: (() => Promise<void>) | undefined
-      let stream: ReturnType<SpeechRemote['synthesize']> | undefined
       try {
         const started = await this.untilAborted(starting, signal)
         resume = started[1]
         signal.throwIfAborted()
-        stream = this.dependencies.remote.synthesize({ text: state.example.trim(), voice, deepseekSpeaker: state.draft?.deepseekSpeaker }, signal)
-        for await (const chunk of stream) { signal.throwIfAborted(); audio.append(chunk.audio, chunk.sampleRate ?? sampleRate) }
+        const chunk = await this.untilAborted(this.dependencies.remote.waitSpeech({ text: state.example.trim(), speaker: voice.speaker, speed: voice.speed }, signal), signal)
+        signal.throwIfAborted()
+        if (!chunk.ok) throw chunk.error
+        audio.append(chunk.value.audio, chunk.value.sampleRate ?? 24000)
         await audio.drain()
       } catch (_error) { if (!signal.aborted) this.state.update((next) => { next.failure = 'previewError' }) }
       finally {
-        stream?.dispose()
         try {
           if (!resume) { try { resume = await pausing } catch (_pauseFailure) { /* A failed pause restores its other calls. */ } }
           try { await audio.dispose() } finally { await resume?.() }
@@ -196,7 +194,50 @@ export class VoiceSettingsController {
   }
 
   /**
-   * Stop and join preview transport, playback and paused-call restoration.
+   * Play one sample sentence with an explicit voice outside the settings draft.
+   * @param text - sentence to speak.
+   * @param voice - speaker and rate to use for this sample.
+   * @returns whether playback completed; cancellation and failure report false.
+   */
+  async previewSample(text: string, voice: VoicePreferences): Promise<boolean> {
+    if (this.lifetime.signal.aborted) return false
+    if (this.preview !== undefined) await this.stop()
+    if (this.lifetime.signal.aborted) return false
+    const abort = new AbortController()
+    const signal = AbortSignal.any([abort.signal, this.lifetime.signal])
+    const audio = this.dependencies.audio(() => gain(this.dependencies.volume.getSnapshot().volume))
+    const activation = audio.activate()
+    const pausing = this.dependencies.pauseCalls()
+    const starting = Promise.all([activation, pausing])
+    let ok = false
+    const done = this.track((async () => {
+      let resume: (() => Promise<void>) | undefined
+      try {
+        const started = await this.untilAborted(starting, signal)
+        resume = started[1]
+        signal.throwIfAborted()
+        const chunk = await this.untilAborted(this.dependencies.remote.waitSpeech({ text, speaker: voice.speaker, speed: voice.speed }, signal), signal)
+        signal.throwIfAborted()
+        if (!chunk.ok) throw chunk.error
+        audio.append(chunk.value.audio, chunk.value.sampleRate ?? 24000)
+        await audio.drain()
+        ok = true
+      } catch (_error) { ok = false }
+      finally {
+        try {
+          if (!resume) { try { resume = await pausing } catch (_pauseFailure) { /* A failed pause restores its other calls. */ } }
+          try { await audio.dispose() } finally { await resume?.() }
+        } catch (_cleanupFailure) { /* The caller only learns that the sample did not finish. */ }
+        this.preview = undefined
+      }
+    })())
+    this.preview = { abort, audio, done }
+    await done
+    return ok
+  }
+
+  /**
+   * Stop and join preview playback and paused-call restoration.
    * @returns after preview resources are released.
    */
   async stop(): Promise<void> {
@@ -232,10 +273,10 @@ export class VoiceSettingsController {
           })
         }
       }
-      const fields = ['speaker', 'speechRate', 'pitch', 'style', 'threshold', 'minSpeechMs', 'asrProvider', 'ttsProvider', 'deepseekSpeaker'] as const
+      const fields = ['speaker', 'speed'] as const
       const accepted = await form.mutate(fields.flatMap<{ op: 'unset'; path: string[] } | { op: 'set'; path: string[]; value: string | number }>(field => this.resetFields
         ? [{ op: 'unset' as const, path: [field] }]
-        : draft[field] === undefined ? [] : [{ op: 'set' as const, path: [field], value: draft[field] }]), this.revision)
+        : [{ op: 'set' as const, path: [field], value: draft[field] }]), this.revision)
       if (this.lifetime.signal.aborted) return
       if (!accepted) throw new Error('Voice preferences were refused')
       this.dependencies.volume.set({ volume: gain(draft.volume) })

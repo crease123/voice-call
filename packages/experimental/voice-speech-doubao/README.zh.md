@@ -1,5 +1,5 @@
 ---
-description: "为语音通话配置 DeepSeek 与豆包语音识别和流式回复播报。"
+description: "语音通话插件的豆包实时会话、凭据与口头提示合成。"
 kind: "package-reference"
 ---
 
@@ -7,63 +7,72 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## 概述
+## 摘要
 
-默认使用 DeepSeek 识别录制的语音并合成回复，也可切换为豆包。将这个可选包与语音通话组合包配合使用，即可免手动输入地与现有 Agent 连续交谈。语音凭据保留在 Host，音频仅用于当前请求。识别和合成使用所选厂商的资源，并按服务商规则计费。
+持有豆包凭据，并为每次语音通话维护一条实时 WebSocket。将这个可选包与语音通话组合包配合使用，即可与现有 Agent 进行免手动操作的实时交谈。语音凭据保留在 Host，音频仅用于当前请求，服务商用量由你自己的账号承担。
 
 ## 目录
 
-- [使用此包](#use-this-package)
-- [理解实现](#understand-the-implementation)
+- [使用这个包](#use-this-package)
+- [实现理解](#understand-the-implementation)
 - [进一步探索](#further-exploration)
 - [模型体验](#model-experience)
-- [已知限制与待办工作](#known-limitations-and-deferred-work)
-- [开发备注](#dev-note)
+- [已知限制与后续工作](#known-limitations-and-deferred-work)
+- [开发说明](#dev-note)
 
 -----
 
 <a id="use-this-package"></a>
-## 使用此包
+## 使用这个包
 
-[语音通话组合包](../voice-conversation-bundle/README.zh.md) 将此包与浏览器控件组合；自定义组合可将此包与 Credentials 和 Typert 一起挂载。
+[语音通话组合包](../voice-conversation-bundle/README.zh.md)把本包与浏览器控件组合在一起；自定义组合时与 Credentials、Typert 一起挂载。
 
-在设置 → 语音通话中选择音色、语速和检测灵敏度；音高和语气位于更多选项中。试听使用当前草稿，不保存设置，也不产生 Session 消息。应用通过当前 Host profile 的可写配置保存音色和检测偏好；播放音量单独保存在 Client。请按组合包的[源码 profile 配置](../voice-conversation-bundle/README.zh.md#source-checkout)操作，确保这些写入能够生效。
+在「设置 → 语音通话」中选择豆包音色和语速。试听使用当前草稿，不会保存或创建会话消息。点击应用后通过当前 Host profile 的可写配置保存偏好；播放音量单独存放在 Client。请按组合包的[源码 profile 设置](../voice-conversation-bundle/README.zh.md#source-checkout)操作，确保写入能够生效。
 
 ```yaml
 - id: voice-speech-doubao
   name: '@deepseek-ai/dsh-voice-speech-doubao'
 ```
 
-通过[凭据服务](../../../README.zh.md#凭据) 配置凭据。`apiKeyEnv` 指定新版控制台语音 API Key 的引用名，默认为 `SPEECH_API_KEY`。该引用没有值时，`appIdEnv` 和 `accessTokenEnv` 指定旧版控制台应用 ID 和访问令牌的引用名，默认为 `SPEECH_APP_ID` 和 `SPEECH_ACCESS_TOKEN`。这些字段只填写引用名，不填写密钥。所选 ASR 和 TTS 资源必须已在同一语音账号下开通。
+通过[凭据服务](../../../README.zh.md#凭据)配置凭据。`apiKeyEnv` 是新控制台语音 API Key 的引用名，默认 `SPEECH_API_KEY`；该引用没有值时，`appIdEnv` 与 `accessTokenEnv` 指向旧控制台的 App ID 与 Access Token，默认 `SPEECH_APP_ID` 与 `SPEECH_ACCESS_TOKEN`。这些字段只包含引用名，绝不包含密钥值。同一个语音账号需要开通实时对话资源。
 
 | 字段 | 默认值 | 含义 |
 |---|---|---|
-| `asrResourceId` / `ttsResourceId` | `volc.seedasr.sauc.duration` / `seed-tts-2.0` | 已向配置凭据授权的资源。 |
-| `speaker` | `zh_female_xiaohe_uranus_bigtts` | 与 TTS 资源兼容的音色。 |
-| `speechRate` / `pitch` / `style` | `0` / `0` / `natural` | 语速为 `-50` 到 `100` 的整数，音高为 `-12` 到 `12` 的整数，语气为 `natural`、`gentle` 或 `lively`。 |
-| `sampleRate` | `24000` | 合成 PCM 采样率；识别始终使用 16 kHz。 |
-| `timeoutMs` | `60000` | 每次识别或合成请求的总时限。 |
-| `silenceMs` / `maxUtteranceMs` / `threshold` | `650` / `15000` / `0.012` | 浏览器静音断句、录音时长和 RMS 检测设置。 |
-| `minSpeechMs` | `200` | 起录和打断前所需的持续说话时长，范围为 `0` 到 `1000` 毫秒，且不能超过 `maxUtteranceMs`；`0` 表示立即触发。 |
-| `maxAudioBytes` / `maxTextLength` | `1048576` / `600` | WAV 字节数和每次文本请求 Unicode 码点数的上限。 |
+| `speaker` | `zh_female_xiaohe_uranus_bigtts` | 实时会话与口头提示使用的音色。 |
+| `speed` | `0` | 服务商语速，`-50` 到 `100` 的整数。 |
+| `realtimeUrl` | `wss://openspeech.bytedance.com/api/v3/duplex/realtime/dialogue` | 全双工对话端点。 |
+| `realtimeResourceId` | `volc.speech.dialog` | 实时对话被授予的资源。 |
+| `realtimeAppKey` | `PlgvMymc7f3tQnJ6` | 旧控制台固定应用键；API Key 引用有值时忽略。 |
+| `realtimeMaxQueueBytes` | `4194304` | 单次通话归一化事件的最大排队字节数。 |
+| `realtimeVideoUrl` | `wss://openspeech.bytedance.com/api/v3/realtime` | SeedRealtime 1.0 视频通话端点。 |
+| `realtimeVideoModel` | `1.3.0.0` | 固定的 SeedRealtime 1.0 会话模型。 |
+| `realtimeMaxImageBytes` | `163840` | 单帧摄像头画面的最大解码字节数。 |
+| `timeoutMs` | `60000` | 单次口头提示或试听的总时限。 |
+| `maxTextLength` / `maxSynthesisBytes` | `600` / `8388608` | 单条提示的 Unicode 码点数与单次合成的最大 PCM 字节数。 |
 
-语音通话[子系统说明](../../../docs/voice-conversation.zh.md)列出配置字段和接入行为。服务商 URL 必须使用 TLS，本地协议测试使用的回环 HTTP 或 WebSocket 地址除外。缺少凭据、无效输入、服务商错误和超时均返回带类型的 Remote 错误；此包不会自动重试或切换服务商。
+配置了 `SPEECH_API_KEY` 时，Host 使用 `X-Api-Key` 鉴权；否则使用旧控制台凭据对加上 `realtimeResourceId` 与 `realtimeAppKey`。工具声明、`delegate_to_agent` 执行和浏览器通话控件都属于 Client。
 
-音色选项包含小何 2.0、Vivi 2.0、云舟 2.0 和小天 2.0。部署配置的自定义音色仍可使用自然语气。温柔和活泼语气使用服务商指令，效果取决于文本。音色与检测字段更新时无需替换服务；每个合成请求开始时固定其偏好，因此已接纳的音频沿用原选择，后续语句使用保存后的值。
+`RealtimeCallRequest.video` 会选择 SeedRealtime 1.0。Host 切换端点与模型，在 `session.create` 根级声明 `extension.video`（JPEG、每秒 2 帧），并转发 `input_image_buffer.append` 帧。该端点只接受 API Key，旧控制台凭据会被拒绝。下行 `response.created`、`response.canceled` 与 `response.done` 驱动播放状态；转写事件只用于字幕。
+
+[语音通话子系统](../../../docs/voice-conversation.zh.md)记录了可接受字段与集成行为。服务商地址要求 TLS，只有本地协议测试使用的回环 WebSocket 例外。缺少凭据、输入非法、服务商错误与超时都会产生带类型的 Remote 失败；本包不会自动重试或回退服务商。
+
+音色包含小何 2.0、Vivi 2.0、云舟 2.0 和小天 2.0；部署配置的自定义音色同样可用。音色字段更新不会替换服务；每次新通话和新试听都会在开始时捕获当前保存的选择。
 
 -----
 
 <a id="understand-the-implementation"></a>
-## 理解实现
+## 实现理解
 
 <details>
 <summary>实现细节 — 点击展开</summary>
 
-经过身份验证的 `voiceSpeech` Remote 接收完整的标准 16 kHz 单声道 PCM16 WAV，并发送给所选 ASR 接口（DeepSeek 使用 multipart WAV，豆包使用 gzip 音频帧）。它返回识别文字，不激活 Agent。Client 通过普通 Session 消息提交文字，因此 Session 访问和工具权限继续由现有机制负责。
+`realtime` 为调用的 Client 打开一条全双工 Seeduplex 会话，作为带 Client→Host 上行的 Typert 流。Client 发送 20 毫秒、16 kHz 的 PCM16 包、按服务商 call id 回传的工具结果、静音与取消命令，以及可选的 JPEG 摄像头帧；Host 持有凭据、双向转发并归一化服务商事件。实时会话没有总时限：挂断由 Client 负责，`timeoutMs` 只限制连接建立。
 
-合成将每次请求中的句子发往单向 SSE 接口，并返回有界的 base64 PCM16 小端单声道音频块。它拒绝无效帧并要求服务商明确结束；输出后的失败会留下部分音频，调用者仍会收到错误。每次操作读取当前凭据、应用总时限并管理上游传输。调用者取消和插件卸载都会中止已接受的操作，并等待传输清理完成。
+`waitSpeech` 打开一条一次性 Seeduplex 会话，只朗读一句短提示，返回 24 kHz PCM16。它不会触碰主通话中挂起的工具调用，因此 Agent 仍在执行时也能用完全相同的通话音色播放。
 
-[index.ts](src/index.ts) 管理配置、Remote 调用、凭据和生命周期；[protocol.ts](src/protocol.ts) 管理 WAV 校验与服务商协议。此包仅导入公开的包导出，可在独立工作区中维护。
+每个服务商帧都有上限，二进制或畸形流量会以稳定的协议错误失败，消费过慢会触发有界下行队列而不是增长内存。调用方取消与插件卸载会中止已接受的操作并等待传输清理。
+
+[index.ts](src/index.ts)负责配置、Remote 调用、凭据与生命周期；[realtime.ts](src/realtime.ts)负责会话帧与事件归一化；[realtime-call.ts](src/realtime-call.ts)负责单条服务商连接；[realtime-tts.ts](src/realtime-tts.ts)负责口头提示合成。只导入已发布的包导出，因此本包可以独立维护。
 
 </details>
 
@@ -73,50 +82,36 @@ kind: "package-reference"
 ## 进一步探索
 
 - [语音通话组合包](../voice-conversation-bundle/README.zh.md)：可选组合。
-- [语音通话子系统](../../../docs/voice-conversation.zh.md)：浏览器与 Session 行为。
-- [凭据](../../../README.zh.md#凭据)：密钥引用和存储职责。
+- [语音通话子系统](../../../docs/voice-conversation.zh.md)：浏览器与会话行为。
+- [凭据](../../../README.zh.md#凭据)：密钥引用与存储归属。
 
 -----
 
 <a id="model-experience"></a>
 ## 模型体验
 
-无，因为此包只识别和合成临时音频，不构造模型请求。
+实时会话中的语音模型会看到会话指令和一个声明的工具 `delegate_to_agent`。本包不构造普通模型请求；任务转交和通话记录由 Client 负责。
 
-#### KV 缓存影响
+#### KV Cache 影响
 
-无直接影响；Agent 的普通文本消息决定模型历史。
+没有直接影响；Agent 的普通文字消息决定模型历史。
 
-## 已知限制与待办工作
+## 已知限制与后续工作
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- 完整话语录制结束后才开始识别，不提供中间识别结果或端到端音频模型。
-- 音频不会保存为 Session 附件，也不提供回放。Base64 会增加传输开销。
-- 服务可用性和资源权限需要使用真实账号验证；本地测试通过 HTTP 与 WebSocket 替身完成，不调用付费 API。
+- 服务商可用性、资源开通与音色效果需要真实账号验证；本地测试使用 WebSocket fixture，不产生付费调用。
+- 会话帧遵循 Seeduplex 3.0 协议；服务商变更可能需要更新插件版本而不是修改配置。
+- 口头提示目前是按任务措辞选择的中文短句；其他语言暂时复用同一组短句，后续可补充多语言短句池。
 
 -----
 
 <a id="dev-note"></a>
-### 开发备注
+### 开发说明
 
 <details>
-<summary>维护者上下文 — 点击展开</summary>
+<summary>维护者说明 — 点击展开</summary>
 
-协议测试使用本地 HTTP 和 WebSocket 夹具。可选的[真实服务测试](tests/speech.e2e.ts)要求进程环境中设置 `DSH_VOICE_REAL_API=1`，并提供 `SPEECH_API_KEY` 或同时提供 `SPEECH_APP_ID` 和 `SPEECH_ACCESS_TOKEN`：
-
-```sh
-DSH_VOICE_REAL_API=1 node_modules/.bin/vitest run --config vitest.e2e.config.ts packages/experimental/voice-speech-doubao/tests/speech.e2e.ts
-```
-
-账号使用其他资源或音色时，设置 `SPEECH_ASR_RESOURCE_ID`、`SPEECH_TTS_RESOURCE_ID` 或 `SPEECH_TTS_SPEAKER`。该测试会发起付费服务请求；本地协议测试不能验证账号权限。
+协议测试使用本地 WebSocket fixture。要验证真实账号，请在进程环境中设置 `SPEECH_API_KEY`（或 `SPEECH_APP_ID` 与 `SPEECH_ACCESS_TOKEN`），然后在应用中手动拨打通话；仓库不再提供付费的端到端语音测试。
 
 </details>
-
-### 语音厂商与通话界面
-
-ASR、TTS 默认使用 DeepSeek，复用 Host 凭据引用 `DEEPSEEK_API_KEY`，无需另配火山引擎凭据。语音设置可分别选择 DeepSeek 或豆包。DeepSeek 提供 Stella、Tide 两种音色，输出采样率为 24 kHz；语速、音调、风格仅对豆包生效。更换厂商后先应用再试听，并重新开始通话。豆包沿用 `SPEECH_API_KEY` 或应用 ID/Token 配置。服务端可配置接口地址和凭据引用，密钥不会进入浏览器偏好设置。
-
-DeepSeek ASR 上传每段完整 WAV，TTS 通过 WebSocket 接收 PCM 并验证完成事件。通话期间隐藏文字编辑器并保留草稿，显示随麦克风实际 RMS 变化的五段单色声条，保留状态、警告与挂断操作。系统开启减少动态效果时禁用视觉动画。
-
-可直接在语音通话设置中填写豆包 API Key，或旧控制台的 App ID 与 Access Token。点击应用后写入宿主凭据库；留空保留原值，取消会清空草稿，已保存的密钥不会回传或写入 profile 配置补丁。环境变量提供的凭据可能为只读。凭据先于普通偏好保存；后续写入失败时，已被接受的凭据仍会保留。

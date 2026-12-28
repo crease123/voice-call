@@ -1,5 +1,7 @@
 /** AudioWorklet microphone ownership and ordered PCM playback for one call. */
-import { CAPTURE_RATE } from './utterance.ts'
+
+/** Provider input rate; the AudioContext is created at this rate. */
+export const CAPTURE_RATE = 16000
 
 /** Localized failure identity; provider details never enter this browser error. */
 export class VoiceAudioError extends Error {
@@ -34,6 +36,11 @@ export interface CallAudio {
   drain(): Promise<void>
   /** Stop every scheduled source immediately. */
   stopPlayback(): void
+  /**
+   * Silence or restore call playback without discarding scheduled audio.
+   * @param muted - whether the output should be inaudible.
+   */
+  setMuted(muted: boolean): void
   /** Suspend capture processing and playback while a call pause is held.
    * @returns after the audio context is suspended.
    */
@@ -62,6 +69,8 @@ registerProcessor('dsh-voice-capture', VoiceCapture);`
 /** Browser resources for one call; late microphone grants release their tracks. */
 export class BrowserCallAudio implements CallAudio {
   private context: AudioContext | undefined
+  private master: GainNode | undefined
+  private muted = false
   private stream: MediaStream | undefined
   private source: MediaStreamAudioSourceNode | undefined
   private worklet: AudioWorkletNode | undefined
@@ -80,6 +89,10 @@ export class BrowserCallAudio implements CallAudio {
     try { await this.context.resume() } catch (_error) { throw new VoiceAudioError('playback') }
     if (this.closed) return
     if (this.context.sampleRate !== CAPTURE_RATE) throw new VoiceAudioError('unavailable')
+    const master = this.context.createGain()
+    master.gain.value = this.muted ? 0 : 1
+    master.connect(this.context.destination)
+    this.master = master
   }
 
   async capture(frame: (samples: Float32Array) => void, failure: () => void, signal: AbortSignal): Promise<void> {
@@ -143,7 +156,7 @@ export class BrowserCallAudio implements CallAudio {
     const finish = (): void => { source.disconnect(); gain.disconnect(); this.nodes.delete(source); done.resolve() }
     this.nodes.set(source, { done: done.promise, finish })
     gain.gain.value = this.volume()
-    gain.connect(context.destination)
+    gain.connect(this.master ?? context.destination)
     source.buffer = buffer; source.connect(gain); source.onended = finish
     const at = Math.max(context.currentTime, this.nextTime)
     this.nextTime = at + buffer.duration
@@ -155,6 +168,11 @@ export class BrowserCallAudio implements CallAudio {
   stopPlayback(): void {
     for (const [source, node] of [...this.nodes]) { source.stop(); node.finish() }
     this.nextTime = 0
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted
+    if (this.master && this.context) this.master.gain.setValueAtTime(muted ? 0 : 1, this.context.currentTime)
   }
 
   async pause(): Promise<void> { this.meter(0); if (!this.closed && this.context) await this.context.suspend() }
@@ -172,6 +190,8 @@ export class BrowserCallAudio implements CallAudio {
       this.worklet.port.close(); this.worklet.disconnect()
     }
     this.stream?.getTracks().forEach((track) => { track.stop() })
+    this.master?.disconnect()
+    this.master = undefined
     const context = this.context
     this.disposal = context && context.state !== 'closed' ? context.close() : Promise.resolve()
     return this.disposal

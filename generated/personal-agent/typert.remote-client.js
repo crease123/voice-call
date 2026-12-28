@@ -54,7 +54,7 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
         description: 'one acknowledgement after registration; closing the stream withdraws only its own call.',
         jsonSchema: {"type":"object","properties":{"active":{"type":"boolean","const":true}},"required":["active"],"additionalProperties":true},
       },
-      sourceLocation: {"file":"packages/experimental/personal-agent/src/index.ts","line":92,"column":10},
+      sourceLocation: {"file":"packages/experimental/personal-agent/src/index.ts","line":133,"column":10},
     },
     'personalAgent/catalog': {
       service: 'personalAgent',
@@ -70,7 +70,7 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
         description: 'saved prompts and the addressable settings entry, when present.',
         jsonSchema: {"type":"object","properties":{"defaultCallPrompt":{"type":"string","description":"Built-in call guidance; absent on older Hosts."},"settingsNamespace":{"type":"string","description":"Omitted when the service was mounted without a Loader entry."},"basePrompt":{"type":"string","description":"Persona text used for ordinary conversation and task execution."},"callPrompt":{"type":"string","description":"Additional response guidance while the Session has a connected voice call."}},"required":["basePrompt","callPrompt"],"additionalProperties":true},
       },
-      sourceLocation: {"file":"packages/experimental/personal-agent/src/index.ts","line":79,"column":3},
+      sourceLocation: {"file":"packages/experimental/personal-agent/src/index.ts","line":120,"column":3},
     },
   },
 }, z)

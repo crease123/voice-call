@@ -14,12 +14,14 @@ import type { SpeechRemote } from '../src/client/call.ts'
 const mountedCalls = vi.hoisted(() => [] as Array<{
   setBackgrounded: (hidden: boolean) => Promise<void>
   start: () => Promise<void>
+  hangup: () => Promise<void>
   dispose: () => Promise<void>
 }>)
-vi.mock('../src/client/call.ts', () => ({
-  VoiceCall: class {
+vi.mock('../src/client/realtime-call.ts', () => ({
+  RealtimeVoiceCall: class {
     readonly setBackgrounded = vi.fn(async (_hidden: boolean) => {})
     readonly start = vi.fn(async () => {})
+    readonly hangup = vi.fn(async () => { this.release() })
     readonly dispose = vi.fn(async () => { this.release() })
     constructor(_binding: object, _remote: object, _personal: object, _audio: object, _publish: (state: never) => void,
       private readonly release: () => void) { mountedCalls.push(this) }
@@ -28,7 +30,7 @@ vi.mock('../src/client/call.ts', () => ({
 
 const contribution: TypertRemoteContribution = { package: '@deepseek-ai/dsh-voice-speech-doubao', descriptors: [] }
 function settingsFace(value: Record<string, unknown>): asserts value is Record<string, unknown> & VoiceSettingsInjected {
-  assert.equal(typeof value.open, 'function'); assert.equal(typeof value.close, 'function')
+  assert.equal(typeof value.open, 'function'); assert.equal(typeof value.leave, 'function')
   assert(typeof value.hooks === 'object' && value.hooks !== null)
 }
 
@@ -60,7 +62,7 @@ it('shares one settings owner and withdraws its slots before unmounting the spee
     expect(sections).toHaveLength(1)
     expect(sections[0]!.options.id).toBe('voice-conversation')
     expect(ctx.slots.entries('settings.general.item')).toHaveLength(0)
-    expect(ctx.slots.entries('shell.overlay')).toHaveLength(0)
+    expect(ctx.slots.entries('shell.overlay')).toHaveLength(1)
     const row = sections[0]!.inject!()
     settingsFace(row)
     row.open('Example')
@@ -108,12 +110,12 @@ it('pauses the same mounted call on page hiding and only releases it on hangup',
     const call = mountedCalls[0]!
     hidden = true; document.dispatchEvent(new Event('visibilitychange'))
     await vi.waitFor(() => { expect(call.setBackgrounded).toHaveBeenLastCalledWith(true) })
-    expect(call.start).toHaveBeenCalledOnce(); expect(call.dispose).not.toHaveBeenCalled(); expect(release).not.toHaveBeenCalled()
+    expect(call.start).toHaveBeenCalledOnce(); expect(call.hangup).not.toHaveBeenCalled(); expect(release).not.toHaveBeenCalled()
     hidden = false; document.dispatchEvent(new Event('visibilitychange'))
     await vi.waitFor(() => { expect(call.setBackgrounded).toHaveBeenLastCalledWith(false) })
-    expect(call.dispose).not.toHaveBeenCalled(); expect(release).not.toHaveBeenCalled()
+    expect(call.hangup).not.toHaveBeenCalled(); expect(release).not.toHaveBeenCalled()
     activity.hangup(sessionId)
-    await vi.waitFor(() => { expect(call.dispose).toHaveBeenCalledOnce(); expect(release).toHaveBeenCalledOnce() })
+    await vi.waitFor(() => { expect(call.hangup).toHaveBeenCalledOnce(); expect(release).toHaveBeenCalledOnce() })
     await fiber.dispose()
     expect(unmount).toHaveBeenCalledOnce()
   } finally {

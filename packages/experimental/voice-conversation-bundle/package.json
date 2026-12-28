@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-voice-conversation-bundle",
-  "description": "Optional continuous voice conversations with Doubao speech and the current Session agent",
+  "description": "Opt-in realtime voice and video calls for DeepSeek Harness using Doubao Seeduplex and SeedRealtime",
   "version": "0.3.3",
   "publishConfig": {
     "access": "public"
@@ -31,10 +31,10 @@
     "@deepseek-ai/dsh-personal-agent": "workspace:*"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.1.0"
+    "@deepseek-ai/cordis": "4.3.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.1.0"
+    "@deepseek-ai/cordis": "4.3.0"
   },
   "dsh": {
     "bundle": {

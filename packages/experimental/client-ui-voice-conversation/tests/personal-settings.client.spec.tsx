@@ -3,7 +3,8 @@
 import { createElement } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import { bindSnapshotSelector } from './snapshot-selector.ts'
 import { afterEach, expect, it, vi } from 'vitest'
 import { PersonalAgentSettings, type PersonalAgentSettingsProps } from '../src/client/PersonalAgentSettings.tsx'
 import type { PersonalSettingsState } from '../src/client/personal-settings-controller.ts'
@@ -14,7 +15,7 @@ function fixture() {
   const saved = { basePrompt: 'Saved base instructions.', callPrompt: 'Saved call instructions.' }
   const state = createSnapshotStore<PersonalSettingsState>({ open: true, saved, draft: { ...saved }, busy: false, writable: true, dirty: false, defaultCallPrompt: 'Built-in rules.' })
   const props: PersonalAgentSettingsProps = { usePersonalSettings: bindSnapshotSelector(state), t: makeTranslate(personalEn),
-    open: vi.fn(), close: vi.fn(), edit: vi.fn(), defaults: vi.fn(), cancel: vi.fn(), apply: vi.fn(async () => {}) }
+    open: vi.fn(), close: vi.fn(), leave: vi.fn(), edit: vi.fn(), defaults: vi.fn(), cancel: vi.fn(), apply: vi.fn(async () => {}) }
   return { state, props }
 }
 
@@ -29,7 +30,7 @@ it('opens the editor, labels call guidance and joins its page lifecycle', () => 
   act(() => { b.state.update((state) => { state.dirty = true }) })
   fireEvent.click(screen.getByRole('button', { name: 'Save' })); expect(b.props.apply).toHaveBeenCalledOnce()
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' })); expect(b.props.cancel).toHaveBeenCalledOnce()
-  view.unmount(); expect(b.props.close).toHaveBeenCalledOnce()
+  view.unmount(); expect(b.props.leave).toHaveBeenCalledOnce(); expect(b.props.close).not.toHaveBeenCalled()
 })
 
 it('previews saved instructions for text and voice without including unsaved edits', () => {

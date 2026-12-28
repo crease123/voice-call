@@ -1,5 +1,5 @@
 ---
-description: "Opt-in continuous voice conversations with the current Web or Desktop agent, using Doubao speech recognition and synthesis."
+description: "Opt-in realtime voice and video calls with the current Web or Desktop agent, using Doubao Seeduplex and SeedRealtime."
 kind: "package-bundle"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Speak to the current agent and hear its replies without pressing Send after each sentence. The call uses Doubao speech recognition and synthesis while keeping the Session’s model, tools, and approvals. This bundle is opt-in and does not activate in shipped profiles.
+Add a realtime full-duplex call to the current agent without pressing Send after each sentence. The call uses Doubao Seeduplex for conversation and SeedRealtime for the experimental video mode, while keeping the Session’s model, tools, and approvals. This bundle is opt-in and does not activate in shipped profiles.
 
 ## Table of Contents
 
@@ -25,7 +25,7 @@ Speak to the current agent and hear its replies without pressing Send after each
 <a id="use-this-package"></a>
 ## Use this package
 
-The [speech plugin](../voice-speech-doubao/README.md#use-this-package) owns credential and voice configuration. Configure its speech credentials on the Host before starting a call; the browser receives no credential values. Model credentials remain those of the existing Session.
+The [speech plugin](../voice-speech-doubao/README.md#use-this-package) owns credential and voice configuration. Configure its realtime credentials on the Host before starting a call; the browser receives no credential values. Model credentials remain those of the existing Session.
 
 Disable [Voice input](the separate Voice input bundle) before enabling this bundle. Both contribute to the composer’s single activity slot and cannot be active together. If the existing Web profile references an outdated plugin package name, disable or correct that entry first.
 
@@ -41,7 +41,7 @@ pnpm dsh voice-conversation --from-default-profile web --dump-config
 
 For source development, build the local Client bundle using the [repository guide](../../../README.md#build-the-local-client-bundle) before starting the profile.
 
-Run this initialization only once: `--from-default-profile` replaces the named profile directory, including its existing patch and dependencies. Edit `$DSH_HOME/profiles/voice-conversation/cordis.patch.yml` (`~/.dsh/profiles/voice-conversation/cordis.patch.yml` by default) and insert both plugins there, replacing `/absolute/path/to/voice-call` with this checkout’s absolute path:
+Run this initialization only once: `--from-default-profile` replaces the named profile directory, including its existing patch and dependencies. Edit `$DSH_HOME/profiles/voice-conversation/cordis.patch.yml` (`~/.dsh/profiles/voice-conversation/cordis.patch.yml` by default) and insert all three plugins there, replacing `/absolute/path/to/voice-call` with this checkout’s absolute path:
 
 ```yaml
 - insert:
@@ -63,13 +63,11 @@ Open the URL printed in the terminal. To inspect composition without starting th
 
 ### Talk to the agent
 
-Select Personal Agent in a new conversation and edit its base and call rules in Settings → Personal Agent. Call registration reaches the Host before microphone admission; hangup or disconnection withdraws it. The next model request returns to text guidance without an extra chat message.
+Open a conversation, start a call from the composer, and grant microphone access. The provider detects the end of each turn; the assistant answers aloud while captions follow the exchange. Speaking during a reply stops playback and sends a cancel. Work that needs the computer is delegated to this conversation’s Agent through `delegate_to_agent`; a short holding phrase plays while it runs, and the Agent’s result is summarized aloud. Existing tool permissions and approval prompts still apply.
 
-Open a conversation, start a call from the composer, and grant microphone access. A pause ends each utterance; recognition submits its text to that Session automatically. Replies to voice input and delivered scheduled reminders play sentence by sentence; schedule-change notices remain silent. Speaking during a reply stops playback and requests cancellation of the active Agent turn before the next utterance is submitted. Existing tool permissions and approval prompts still apply.
+Hang up to release the microphone and close the provider session. The call queues a short receipt built from the voice transcript so the conversation records what was settled. Switching Sessions or unloading the Client closes the call. Hiding the page pauses microphone input and playback while retaining the call; returning to the page resumes it.
 
-Use Settings → Voice conversation for voice, playback, and speech-detection preferences. The [Client settings](../client-ui-voice-conversation/README.md#use-this-package) support draft previews during calls without adding Session messages; Apply saves the accepted preferences.
-
-Hang up to release the microphone and voice requests. Switching Sessions or unloading the Client closes the call. Hiding the page pauses microphone input and playback while retaining the call; returning to the page resumes it. Cancelling a turn does not undo operations that have already completed.
+Use Settings → Voice call for the call mode, voice, speech rate, and playback volume. The [Client settings](../client-ui-voice-conversation/README.md#use-this-package) support draft previews during calls without adding Session messages; Apply saves the accepted preferences. Settings → Voice call instructions edits the guidance injected only while a call is connected.
 
 -----
 
@@ -79,7 +77,7 @@ Hang up to release the microphone and voice requests. Switching Sessions or unlo
 <details>
 <summary>Maintainer details — click to expand</summary>
 
-The bundle composes a [Doubao Host service](../voice-speech-doubao/README.md) and a [Client call controller](../client-ui-voice-conversation/README.md). Each package owns its behavior; the bundle carries no Agent loop or conversation history. The plugins integrate through declared package exports, the authenticated Remote transport, and registered conversation slots.
+The bundle composes a [Doubao realtime Host service](../voice-speech-doubao/README.md) and a [Client call controller](../client-ui-voice-conversation/README.md). Each package owns its behavior; the bundle carries no Agent loop or conversation history. The plugins integrate through declared package exports, the authenticated Remote transport, and registered conversation slots.
 
 This repository keeps the Host, Client, and bundle packages in one workspace. The bundle uses `workspace:*` dependencies locally; publishing the packages requires replacing those selectors with published version ranges and verifying the supported Harness version.
 
@@ -97,27 +95,16 @@ This repository keeps the Host, Client, and bundle packages in one workspace. Th
 <a id="model-experience"></a>
 ## Model Experience
 
-Indirectly, through the Client’s ordinary Session submissions; the Client owns recognized user text, and the Session’s preset owns model requests and tool access.
-
-#### KV Cache effect
-
-The bundle adds no prompt section. Ordinary user submissions extend the existing Session history; speech audio and playback state do not enter model context.
+Indirectly, through delegation and the call receipt: the voice model answers conversation itself, while anything requiring the computer becomes an ordinary queued user message in the existing Session. The Session’s model, tools, and permissions own that turn.
 
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- Recognition receives complete utterances after a pause. Continuous calling does not provide partial transcripts while the user speaks.
-- Speech uses a cloud provider and requires separately granted Doubao ASR and TTS resources. Microphone access requires a supported secure browser context; speaker playback can cause false interruptions, so headphones are preferable.
+- The call needs a Doubao account with the realtime dialogue resource enabled; the video mode additionally needs an API Key with SeedRealtime 1.0.
+- Provider turn detection, tool-call latency, and approval prompts can pause a spoken exchange; details stay in the conversation for text follow-up.
+- Captions and audio are transient; only the call receipt is written to the Session by the call itself.
 
------
-
-<a id="dev-note"></a>
-### Dev Note
-
-<details>
-<summary>Working context for maintainers — click to expand</summary>
+## Dev Note
 
 None.
-
-</details>
