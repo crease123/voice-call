@@ -1,2 +1,7 @@
 packages:
   - packages/experimental/*
+
+# pnpm 11 reads build decisions only from this file. koffi is a transitive
+# test-kit dependency whose native build scripts this plugin does not need.
+allowBuilds:
+  koffi: false
